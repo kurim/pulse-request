@@ -1,0 +1,231 @@
+//! Tauri shell: thin IPC layer over pulse-core (HTTP, storage) and pulse-script.
+use pulse_core::{storage, vars, Client, Collection, Environment, Item, KeyValue, Method, Request};
+use pulse_script::{LogLine, ScriptState};
+use serde::Serialize;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use tauri::{Manager, State};
+use tokio::task::AbortHandle;
+
+struct App {
+    client: Client,
+    dir: PathBuf,
+    running: Mutex<HashMap<String, AbortHandle>>,
+}
+
+#[derive(Serialize)]
+struct Workspace {
+    path: String,
+    collection: Collection,
+    environments: Vec<Environment>,
+}
+
+#[derive(Serialize)]
+struct SendResult {
+    status: u16,
+    status_text: String,
+    headers: Vec<(String, String)>,
+    body: String,
+    size: usize,
+    time_ms: u64,
+    logs: Vec<LogLine>,
+    /// Environment after the scripts ran (pm.environment.set persists here).
+    environment: HashMap<String, String>,
+}
+
+fn sample() -> (Collection, Vec<Environment>) {
+    let mut get = Request::new("Get ip", Method::Get, "{{baseUrl}}/get");
+    get.headers
+        .push(KeyValue::new("Accept", "application/json"));
+    let mut post = Request::new("Echo body", Method::Post, "{{baseUrl}}/post");
+    post.body = pulse_core::Body::Raw {
+        kind: pulse_core::RawKind::Json,
+        content: "{\n  \"hello\": \"world\"\n}".into(),
+    };
+    post.pre_script = "pm.request.headers.set(\"X-Nonce\", pm.crypto.randomHex(8));".into();
+    let c = Collection {
+        name: "Sample".into(),
+        items: vec![Item::Folder {
+            name: "httpbin".into(),
+            items: vec![Item::Request(get), Item::Request(post)],
+        }],
+    };
+    let env = Environment {
+        name: "Development".into(),
+        variables: vec![KeyValue::new("baseUrl", "https://httpbin.org")],
+    };
+    (c, vec![env])
+}
+
+#[tauri::command]
+fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
+    let dir = &app.dir;
+    let (collection, environments) = match storage::load_collection(dir) {
+        Ok(c) => (
+            c,
+            storage::load_environments(dir).map_err(|e| e.to_string())?,
+        ),
+        Err(_) if !dir.join("collection.json").exists() => {
+            let (c, e) = sample();
+            storage::save_collection(dir, &c).map_err(|e| e.to_string())?;
+            storage::save_environments(dir, &e).map_err(|e| e.to_string())?;
+            (c, e)
+        }
+        Err(e) => return Err(e.to_string()),
+    };
+    Ok(Workspace {
+        path: dir.display().to_string(),
+        collection,
+        environments,
+    })
+}
+
+#[tauri::command]
+fn save_collection(app: State<'_, App>, collection: Collection) -> Result<(), String> {
+    storage::save_collection(&app.dir, &collection).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn save_environments(app: State<'_, App>, environments: Vec<Environment>) -> Result<(), String> {
+    storage::save_environments(&app.dir, &environments).map_err(|e| e.to_string())
+}
+
+/// Runs one script off the async runtime (QuickJS is synchronous).
+async fn script(
+    code: String,
+    state: ScriptState,
+    what: &str,
+) -> Result<pulse_script::ScriptOutput, String> {
+    tauri::async_runtime::spawn_blocking(move || pulse_script::run(&code, state))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("{what}: {e}"))
+}
+
+/// pre-request script -> HTTP -> after-response script.
+async fn flow(client: Client, mut req: Request, env: Vec<KeyValue>) -> Result<SendResult, String> {
+    let mut environment = vars::from_environment(&Environment {
+        name: String::new(),
+        variables: env,
+    });
+    let mut script_vars = HashMap::new();
+    let mut logs = vec![];
+
+    if !req.pre_script.trim().is_empty() {
+        let state = ScriptState::new(&req, environment.clone());
+        let out = script(req.pre_script.clone(), state, "Pre-request script").await?;
+        out.state.apply_to(&mut req);
+        environment = out.state.environment;
+        script_vars = out.state.variables;
+        logs.extend(out.logs);
+    }
+
+    let mut all = environment.clone();
+    all.extend(script_vars.clone());
+    let resp = pulse_core::execute(&client, &req, &all)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !req.post_script.trim().is_empty() {
+        let mut state = ScriptState::new(&req, environment);
+        state.variables = script_vars;
+        state.response = Some(resp.clone());
+        let out = script(req.post_script.clone(), state, "After-response script").await?;
+        environment = out.state.environment;
+        logs.extend(out.logs);
+    }
+
+    Ok(SendResult {
+        status: resp.status,
+        status_text: resp.status_text.clone(),
+        headers: resp.headers.clone(),
+        size: resp.size(),
+        body: resp.text(),
+        time_ms: resp.time_ms as u64,
+        logs,
+        environment,
+    })
+}
+
+#[tauri::command]
+async fn send_request(
+    app: State<'_, App>,
+    id: String,
+    request: Request,
+    environment: Vec<KeyValue>,
+) -> Result<SendResult, String> {
+    let task = tauri::async_runtime::spawn(flow(app.client.clone(), request, environment));
+    app.running
+        .lock()
+        .unwrap()
+        .insert(id.clone(), task.inner().abort_handle());
+    let res = task.await;
+    app.running.lock().unwrap().remove(&id);
+    res.map_err(|_| "Abgebrochen".to_string())?
+}
+
+#[tauri::command]
+fn cancel_request(app: State<'_, App>, id: String) {
+    if let Some(h) = app.running.lock().unwrap().remove(&id) {
+        h.abort();
+    }
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .setup(|app| {
+            // PULSE_WORKSPACE lets you point the app at a git checkout of a collection.
+            let dir = std::env::var_os("PULSE_WORKSPACE")
+                .map(PathBuf::from)
+                .unwrap_or(app.path().app_data_dir()?.join("workspace"));
+            app.manage(App {
+                client: Client::new(),
+                dir,
+                running: Mutex::default(),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            load_workspace,
+            save_collection,
+            save_environments,
+            send_request,
+            cancel_request
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running PulseRequest");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[tokio::test]
+    async fn scripts_wrap_the_request() {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = l.local_addr().unwrap().port();
+        let server = tokio::spawn(async move {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut buf = vec![0; 4096];
+            let n = s.read(&mut buf).await.unwrap();
+            let head = String::from_utf8_lossy(&buf[..n]).to_lowercase();
+            let body = format!("{{\"got\":{}}}", head.contains("x-a: from-env"));
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            s.write_all(resp.as_bytes()).await.unwrap();
+        });
+        let mut req = Request::new("t", Method::Get, format!("http://127.0.0.1:{port}/"));
+        req.pre_script = "pm.request.headers.set('X-A', pm.environment.get('a'));".into();
+        req.post_script = "pm.environment.set('seen', String(pm.response.json().got));".into();
+        let out = flow(Client::new(), req, vec![KeyValue::new("a", "from-env")])
+            .await
+            .unwrap();
+        server.await.unwrap();
+        assert_eq!(out.status, 200);
+        assert_eq!(out.environment["seen"], "true");
+    }
+}

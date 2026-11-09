@@ -1,0 +1,165 @@
+import { createSignal, For, Match, Show, Switch } from "solid-js";
+import CodeEditor from "./CodeEditor";
+import KvTable from "./KvTable";
+import { cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
+import { METHOD_COLOR, METHODS, type Auth, type Body, type Method, type RawKind } from "./types";
+
+const TABS = ["Params", "Auth", "Headers", "Body", "Pre-request Script", "Tests"] as const;
+type Tab = (typeof TABS)[number];
+
+export default function RequestPanel() {
+  const [tab, setTab] = createSignal<Tab>("Params");
+  const req = () => currentRequest()!;
+  const busy = () => !!sending[key(selected()!)];
+  const count = (t: Tab) =>
+    t === "Params" ? req().params.filter((x) => x.enabled && x.key).length
+    : t === "Headers" ? req().headers.filter((x) => x.enabled && x.key).length
+    : t === "Pre-request Script" ? +!!req().pre_script.trim()
+    : t === "Tests" ? +!!req().post_script.trim() : 0;
+
+  return (
+    <div class="flex flex-col h-full min-h-0">
+      <div class="flex gap-2 p-2 border-b border-zinc-800 items-center">
+        <select class={`font-bold w-28 ${METHOD_COLOR[req().method]}`} value={req().method}
+          onChange={(e) => updateRequest((r) => (r.method = e.currentTarget.value as Method))}>
+          <For each={METHODS}>{(m) => <option value={m} class={METHOD_COLOR[m]}>{m}</option>}</For>
+        </select>
+        <div class="flex-1 h-8 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 focus-within:border-emerald-500">
+          {/* re-mounted on request / env change so {{var}} colours refresh */}
+          <For each={[key(selected()!)]}>{() =>
+            <CodeEditor singleLine value={req().url} vars={knownVars} placeholder="{{baseUrl}}/v1/resource"
+              onChange={(v) => updateRequest((r) => (r.url = v))} onEnter={send} />}
+          </For>
+        </div>
+        <Show when={busy()} fallback={
+          <button class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded px-5 py-1.5" onClick={send}>Send</button>}>
+          <button class="bg-zinc-700 hover:bg-red-700 rounded px-4 py-1.5" onClick={cancel}>⏳ Cancel</button>
+        </Show>
+      </div>
+
+      <div class="flex gap-4 px-3 border-b border-zinc-800">
+        <For each={TABS}>{(t) =>
+          <button class="py-2 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white": tab() === t, "border-transparent text-zinc-400 hover:text-zinc-200": tab() !== t }}
+            onClick={() => setTab(t)}>{t}{count(t) > 0 && <span class="ml-1 text-emerald-400 text-xs">({count(t)})</span>}</button>}
+        </For>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-auto">
+        <Switch>
+          <Match when={tab() === "Params"}>
+            <KvTable description rows={req().params} onChange={(rows) => updateRequest((r) => (r.params = rows))} />
+          </Match>
+          <Match when={tab() === "Headers"}>
+            <KvTable suggestHeaders description rows={req().headers} onChange={(rows) => updateRequest((r) => (r.headers = rows))} />
+          </Match>
+          <Match when={tab() === "Auth"}><AuthTab /></Match>
+          <Match when={tab() === "Body"}><BodyTab /></Match>
+          <Match when={tab() === "Pre-request Script"}>
+            <Script value={req().pre_script} onChange={(v) => updateRequest((r) => (r.pre_script = v))}
+              hint="Läuft vor dem Senden. Beispiel: pm.request.headers.set('X-Nonce', pm.crypto.randomHex(16))" />
+          </Match>
+          <Match when={tab() === "Tests"}>
+            <Script value={req().post_script} onChange={(v) => updateRequest((r) => (r.post_script = v))}
+              hint="Läuft nach der Antwort. Beispiel: pm.environment.set('token', pm.response.json().token)" />
+          </Match>
+        </Switch>
+      </div>
+    </div>
+  );
+}
+
+const Script = (p: { value: string; onChange: (v: string) => void; hint: string }) => (
+  <div class="flex flex-col h-full">
+    <div class="px-3 py-1 text-xs text-zinc-500">{p.hint}</div>
+    <div class="flex-1 min-h-0"><CodeEditor lang="js" value={p.value} onChange={p.onChange} /></div>
+  </div>
+);
+
+const Field = (p: { label: string; value: string; onInput: (v: string) => void; type?: string }) => (
+  <label class="flex items-center gap-3"><span class="w-24 text-zinc-400">{p.label}</span>
+    <input class="flex-1" type={p.type} value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} /></label>
+);
+
+function AuthTab() {
+  const auth = () => currentRequest()!.auth;
+  const set = (a: Auth) => updateRequest((r) => (r.auth = a));
+  const type = () => auth().type;
+  return (
+    <div class="p-3 space-y-3 max-w-xl">
+      <select value={type()} onChange={(e) => {
+        const t = e.currentTarget.value as Auth["type"];
+        set(t === "none" ? { type: "none" } : t === "bearer" ? { type: "bearer", token: "" }
+          : t === "basic" ? { type: "basic", username: "", password: "" } : { type: "api_key", key: "", value: "", in_header: true });
+      }}>
+        <option value="none">Keine Authentifizierung</option><option value="bearer">Bearer Token</option>
+        <option value="basic">Basic Auth</option><option value="api_key">API Key</option>
+      </select>
+      <Show when={auth().type === "bearer"}>
+        <Field label="Token" value={(auth() as any).token} onInput={(token) => set({ type: "bearer", token })} />
+      </Show>
+      <Show when={auth().type === "basic"}>
+        <Field label="Benutzer" value={(auth() as any).username} onInput={(username) => set({ ...(auth() as any), username })} />
+        <Field label="Passwort" type="password" value={(auth() as any).password} onInput={(password) => set({ ...(auth() as any), password })} />
+      </Show>
+      <Show when={auth().type === "api_key"}>
+        <Field label="Key" value={(auth() as any).key} onInput={(k) => set({ ...(auth() as any), key: k })} />
+        <Field label="Value" value={(auth() as any).value} onInput={(value) => set({ ...(auth() as any), value })} />
+        <select value={(auth() as any).in_header ? "h" : "q"} onChange={(e) => set({ ...(auth() as any), in_header: e.currentTarget.value === "h" })}>
+          <option value="h">Als Header</option><option value="q">Als Query-Parameter</option>
+        </select>
+      </Show>
+      <p class="text-xs text-zinc-500">OAuth 2.0 folgt später. Variablen wie {"{{token}}"} funktionieren in allen Feldern.</p>
+    </div>
+  );
+}
+
+const BODY_TYPES: [Body["type"], string][] = [["none", "none"], ["form_data", "form-data"], ["url_encoded", "x-www-form-urlencoded"], ["raw", "raw"], ["binary", "binary"], ["graphql", "GraphQL"]];
+
+function BodyTab() {
+  const body = () => currentRequest()!.body;
+  const set = (b: Body) => updateRequest((r) => (r.body = b));
+  const choose = (t: Body["type"]) => set(
+    t === "none" ? { type: "none" } : t === "form_data" ? { type: "form_data", fields: [] }
+    : t === "url_encoded" ? { type: "url_encoded", fields: [] } : t === "raw" ? { type: "raw", kind: "json", content: "" }
+    : t === "binary" ? { type: "binary", path: "" } : { type: "graphql", query: "", variables: "" });
+  const b = () => body() as any;
+  return (
+    <div class="flex flex-col h-full">
+      <div class="flex gap-4 px-3 py-2 items-center">
+        <For each={BODY_TYPES}>{([t, label]) =>
+          <label class="flex items-center gap-1 cursor-pointer"><input type="radio" class="!p-0 accent-emerald-500" checked={body().type === t} onChange={() => choose(t)} />{label}</label>}
+        </For>
+        <Show when={body().type === "raw"}>
+          <select value={b().kind} onChange={(e) => set({ ...b(), kind: e.currentTarget.value as RawKind })}>
+            <option value="json">JSON</option><option value="text">Text</option><option value="xml">XML</option>
+          </select>
+        </Show>
+      </div>
+      <div class="flex-1 min-h-0 overflow-auto">
+        <Switch>
+          <Match when={body().type === "none"}><p class="p-3 text-zinc-500">Dieser Request hat keinen Body.</p></Match>
+          <Match when={body().type === "url_encoded"}>
+            <KvTable rows={b().fields} onChange={(fields) => set({ type: "url_encoded", fields })} />
+          </Match>
+          <Match when={body().type === "form_data"}>
+            <KvTable rows={b().fields.map((f: any) => ({ key: f.key, value: f.value.value, enabled: f.enabled }))}
+              onChange={(rows) => set({ type: "form_data", fields: rows.map((r) => ({ key: r.key, enabled: r.enabled, value: { type: "text", value: r.value } })) })} />
+            <p class="px-3 py-2 text-xs text-zinc-500">Nur Text-Felder; Datei-Upload folgt.</p>
+          </Match>
+          <Match when={body().type === "raw"}>
+            <CodeEditor lang={b().kind === "json" ? "json" : "text"} value={b().content} onChange={(content) => set({ ...b(), content })} />
+          </Match>
+          <Match when={body().type === "binary"}>
+            <div class="p-3"><Field label="Dateipfad" value={b().path} onInput={(path) => set({ type: "binary", path })} /></div>
+          </Match>
+          <Match when={body().type === "graphql"}>
+            <div class="grid grid-rows-2 h-full">
+              <CodeEditor value={b().query} placeholder="query { … }" onChange={(query) => set({ ...b(), query })} />
+              <div class="border-t border-zinc-800"><CodeEditor lang="json" value={b().variables} placeholder="Variables (JSON)" onChange={(variables) => set({ ...b(), variables })} /></div>
+            </div>
+          </Match>
+        </Switch>
+      </div>
+    </div>
+  );
+}
