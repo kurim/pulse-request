@@ -1,0 +1,117 @@
+use super::*;
+use pulse_core::Method;
+
+fn state() -> ScriptState {
+    let req = Request::new("t", Method::Get, "https://x.test/a");
+    let mut env = HashMap::new();
+    env.insert("TOKEN".into(), "abc".into());
+    ScriptState::new(&req, env)
+}
+
+#[test]
+fn environment_variables_and_logs() {
+    let o = run(
+        r#"pm.environment.set("N", 5); pm.variables.set("v", pm.environment.get("TOKEN") + "!");
+           pm.environment.unset("TOKEN"); console.log("hi", {a: 1});"#,
+        state(),
+    )
+    .unwrap();
+    assert_eq!(o.state.environment.get("N").unwrap(), "5");
+    assert!(!o.state.environment.contains_key("TOKEN"));
+    assert_eq!(o.state.variables.get("v").unwrap(), "abc!");
+    assert_eq!(o.logs[0].message, r#"hi {"a":1}"#);
+}
+
+#[test]
+fn headers_set_add_remove_case_insensitive() {
+    let mut s = state();
+    s.headers.push(KeyValue::new("X-Old", "1"));
+    let o = run(
+        r#"pm.request.headers.set("x-old", "2"); pm.request.headers.add({key: "A", value: "b"});
+           pm.request.headers.add("A", "c"); pm.request.headers.remove("nope");"#,
+        s,
+    )
+    .unwrap();
+    let h: Vec<_> = o
+        .state
+        .headers
+        .iter()
+        .map(|h| (h.key.as_str(), h.value.as_str()))
+        .collect();
+    assert_eq!(h, [("x-old", "2"), ("A", "b"), ("A", "c")]);
+}
+
+#[test]
+fn response_json_and_text() {
+    let mut s = state();
+    s.response = Some(Response {
+        status: 200,
+        status_text: "OK".into(),
+        headers: vec![("Content-Type".into(), "application/json".into())],
+        body: br#"{"token":"t1"}"#.to_vec(),
+        time_ms: 12,
+    });
+    let o = run(
+        r#"pm.environment.set("t", pm.response.json().token + pm.response.code + pm.response.headers.get("content-type"));"#,
+        s,
+    )
+    .unwrap();
+    assert_eq!(o.state.environment["t"], "t1200application/json");
+}
+
+#[test]
+fn no_response_in_pre_request() {
+    let o = run(r#"pm.variables.set("r", typeof pm.response)"#, state()).unwrap();
+    assert_eq!(o.state.variables["r"], "undefined");
+}
+
+#[test]
+fn crypto_basics() {
+    let o = run(
+        r#"pm.variables.set("h", pm.crypto.randomHex(16)); pm.variables.set("b", pm.crypto.randomBytes(4).length);
+           pm.variables.set("s", pm.crypto.sha256("abc"));"#,
+        state(),
+    )
+    .unwrap();
+    assert_eq!(o.state.variables["h"].len(), 32);
+    assert_eq!(o.state.variables["b"], "4");
+    assert_eq!(
+        o.state.variables["s"],
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
+}
+
+#[test]
+fn rsa_sign_verifies() {
+    use base64::Engine;
+    use rsa::{
+        pkcs1v15::{Signature, VerifyingKey},
+        pkcs8::EncodePrivateKey,
+        signature::Verifier,
+    };
+    let key = RsaPrivateKey::new(&mut rand::thread_rng(), 1024).unwrap();
+    let pem = key.to_pkcs8_pem(Default::default()).unwrap().to_string();
+    let mut s = state();
+    s.environment.insert("PRIVATE_KEY".into(), pem);
+    let o = run(
+        r#"const sig = pm.crypto.rsaSignSha256(pm.environment.get("PRIVATE_KEY"), "payload");
+           pm.request.headers.set("X-Signature", sig);"#,
+        s,
+    )
+    .unwrap();
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(&o.state.headers[0].value)
+        .unwrap();
+    VerifyingKey::<Sha256>::new(key.to_public_key())
+        .verify(b"payload", &Signature::try_from(raw.as_slice()).unwrap())
+        .unwrap();
+}
+
+#[test]
+fn errors_and_limits() {
+    let e = run("throw new Error('boom')", state()).unwrap_err();
+    assert!(e.to_string().contains("boom"), "{e}");
+    let e = run(r#"pm.crypto.rsaSignSha256("bad", "x")"#, state()).unwrap_err();
+    assert!(e.to_string().contains("invalid RSA"), "{e}");
+    assert!(run("while(true){}", state()).is_err());
+}
