@@ -44,7 +44,12 @@ pub struct KeyValue {
 
 impl KeyValue {
     pub fn new(key: impl Into<String>, value: impl Into<String>) -> Self {
-        Self { key: key.into(), value: value.into(), enabled: true, description: String::new() }
+        Self {
+            key: key.into(),
+            value: value.into(),
+            enabled: true,
+            description: String::new(),
+        }
     }
 }
 
@@ -86,11 +91,24 @@ impl RawKind {
 pub enum Body {
     #[default]
     None,
-    FormData { fields: Vec<FormField> },
-    UrlEncoded { fields: Vec<KeyValue> },
-    Raw { kind: RawKind, content: String },
-    Binary { path: PathBuf },
-    Graphql { query: String, #[serde(default)] variables: String },
+    FormData {
+        fields: Vec<FormField>,
+    },
+    UrlEncoded {
+        fields: Vec<KeyValue>,
+    },
+    Raw {
+        kind: RawKind,
+        content: String,
+    },
+    Binary {
+        path: PathBuf,
+    },
+    Graphql {
+        query: String,
+        #[serde(default)]
+        variables: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

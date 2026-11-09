@@ -23,10 +23,20 @@ struct Meta {
 fn slug(name: &str) -> String {
     let s: String = name
         .chars()
-        .map(|c| if c.is_alphanumeric() || c == '-' || c == '_' { c } else { '-' })
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '-'
+            }
+        })
         .collect();
     let s = s.trim_matches('-');
-    if s.is_empty() { "unnamed".into() } else { s.to_string() }
+    if s.is_empty() {
+        "unnamed".into()
+    } else {
+        s.to_string()
+    }
 }
 
 fn unique(taken: &mut Vec<String>, base: String) -> String {
@@ -53,7 +63,12 @@ fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T> {
 
 pub fn save_collection(dir: &Path, c: &Collection) -> Result<()> {
     fs::create_dir_all(dir)?;
-    write_json(&dir.join("collection.json"), &Meta { name: c.name.clone() })?;
+    write_json(
+        &dir.join("collection.json"),
+        &Meta {
+            name: c.name.clone(),
+        },
+    )?;
     write_items(dir, &c.items)
 }
 
@@ -88,18 +103,28 @@ fn write_items(dir: &Path, items: &[Item]) -> Result<()> {
 
 pub fn load_collection(dir: &Path) -> Result<Collection> {
     let meta: Meta = read_json(&dir.join("collection.json"))?;
-    Ok(Collection { name: meta.name, items: read_items(dir)? })
+    Ok(Collection {
+        name: meta.name,
+        items: read_items(dir)?,
+    })
 }
 
 fn read_items(dir: &Path) -> Result<Vec<Item>> {
-    let mut paths: Vec<_> = fs::read_dir(dir)?.collect::<std::io::Result<Vec<_>>>()?.into_iter().map(|e| e.path()).collect();
+    let mut paths: Vec<_> = fs::read_dir(dir)?
+        .collect::<std::io::Result<Vec<_>>>()?
+        .into_iter()
+        .map(|e| e.path())
+        .collect();
     paths.sort();
     let mut items = vec![];
     for p in paths {
         let name = p.file_name().unwrap().to_string_lossy().into_owned();
         if p.is_dir() && p.join("folder.json").exists() {
             let meta: Meta = read_json(&p.join("folder.json"))?;
-            items.push(Item::Folder { name: meta.name, items: read_items(&p)? });
+            items.push(Item::Folder {
+                name: meta.name,
+                items: read_items(&p)?,
+            });
         } else if name.ends_with(REQ_EXT) {
             items.push(Item::Request(read_json(&p)?));
         }
@@ -118,7 +143,15 @@ pub fn load_environments(dir: &Path) -> Result<Vec<Environment>> {
     if !d.exists() {
         return Ok(vec![]);
     }
-    let mut paths: Vec<_> = fs::read_dir(d)?.collect::<std::io::Result<Vec<_>>>()?.into_iter().map(|e| e.path()).collect();
+    let mut paths: Vec<_> = fs::read_dir(d)?
+        .collect::<std::io::Result<Vec<_>>>()?
+        .into_iter()
+        .map(|e| e.path())
+        .collect();
     paths.sort();
-    paths.iter().filter(|p| p.extension().is_some_and(|e| e == "json")).map(|p| read_json(p)).collect()
+    paths
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .map(|p| read_json(p))
+        .collect()
 }

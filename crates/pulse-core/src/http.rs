@@ -34,20 +34,30 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
                 form = match &f.value {
                     FormValue::Text(t) => form.text(f.key.clone(), t.clone()),
                     FormValue::File(p) => {
-                        let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                        form.part(f.key.clone(), multipart::Part::bytes(std::fs::read(p)?).file_name(name))
+                        let name = p
+                            .file_name()
+                            .map(|n| n.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        form.part(
+                            f.key.clone(),
+                            multipart::Part::bytes(std::fs::read(p)?).file_name(name),
+                        )
                     }
                 };
             }
             rb.multipart(form)
         }
         Body::UrlEncoded { fields } => {
-            let pairs: Vec<_> = fields.iter().filter(|f| f.enabled).map(|f| (&f.key, &f.value)).collect();
+            let pairs: Vec<_> = fields
+                .iter()
+                .filter(|f| f.enabled)
+                .map(|f| (&f.key, &f.value))
+                .collect();
             rb.form(&pairs)
         }
-        Body::Raw { kind, content } => {
-            rb.header_if_missing(&req, "content-type", kind.content_type()).body(content.clone())
-        }
+        Body::Raw { kind, content } => rb
+            .header_if_missing(&req, "content-type", kind.content_type())
+            .body(content.clone()),
         Body::Binary { path } => rb.body(std::fs::read(path)?),
         Body::Graphql { query, variables } => {
             let vars = if variables.trim().is_empty() {
@@ -65,7 +75,12 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
     let headers = resp
         .headers()
         .iter()
-        .map(|(k, v)| (k.to_string(), String::from_utf8_lossy(v.as_bytes()).into_owned()))
+        .map(|(k, v)| {
+            (
+                k.to_string(),
+                String::from_utf8_lossy(v.as_bytes()).into_owned(),
+            )
+        })
         .collect();
     let body = resp.bytes().await?.to_vec();
     Ok(Response {
@@ -84,7 +99,11 @@ trait HeaderIfMissing: Sized {
 
 impl HeaderIfMissing for reqwest::RequestBuilder {
     fn header_if_missing(self, req: &Request, name: &str, value: &str) -> Self {
-        if req.headers.iter().any(|h| h.enabled && h.key.eq_ignore_ascii_case(name)) {
+        if req
+            .headers
+            .iter()
+            .any(|h| h.enabled && h.key.eq_ignore_ascii_case(name))
+        {
             self
         } else {
             self.header(name, value)
