@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/pulse-core", "crates/pulse-script"]
+members = ["src-tauri", "crates/pulse-core", "crates/pulse-script"]
 
 [workspace.package]
 version = "0.1.0"

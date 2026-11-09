@@ -1,14 +1,24 @@
 # PulseRequest
 
-Nativer, lokaler API-Client in Rust (Postman-Alternative). Konzept: Phasen 1–4, siehe Roadmap.
+Nativer, lokaler API-Client (Postman-Alternative): Tauri v2 + Rust-Core, UI mit SolidJS, TailwindCSS und CodeMirror 6.
 
-## Stand: Phase 1 – Core Engine
+## Aufbau
 
-`crates/pulse-core` (UI-unabhängig, später von der Tauri-Shell genutzt):
+- `crates/pulse-core`: Datenmodell, `{{variablen}}`, HTTP (`reqwest`), JSON-Storage (Git-freundlich)
+- `crates/pulse-script`: Pre-request / After-response Skripte (QuickJS, `pm.*`, `pm.crypto`)
+- `src-tauri`: Tauri-Shell. IPC-Commands: `load_workspace`, `save_collection`, `save_environments`, `send_request` (Pre-Skript → HTTP → After-Skript), `cancel_request`
+- `src`: Frontend (SolidJS)
 
-- `model`: Request, Response, Collection, Environment, Body-Typen, Methoden
-- `vars`: `{{variable}}`-Ersetzung
-- `http`: Ausführung via `reqwest`/`tokio`
-- `storage`: JSON-Dateien, Git-freundliches Ordnerlayout
+## Entwickeln / starten
 
-`cargo test` führt alle Tests aus.
+Voraussetzungen: Rust (stable), Node 20+, unter Windows WebView2 (in Win 11 vorinstalliert).
+
+```bash
+npm install
+npm run tauri dev     # App mit Hot-Reload starten
+npm run tauri build   # Installer (NSIS) bauen -> src-tauri/target/release/bundle
+```
+
+Daten liegen im App-Datenordner (`…/dev.pulserequest.app/workspace`). Mit der Umgebungsvariable `PULSE_WORKSPACE=<Ordner>` kann die App auf einen Git-Checkout einer Collection zeigen.
+
+`cargo test --workspace` führt die Rust-Tests aus, `scripts/build.sh` alle Checks plus Build.

@@ -84,13 +84,60 @@ pub fn resolve(req: &Request, vars: &Vars) -> Request {
             variables: substitute(variables, vars),
         },
     };
+    let mut params = kv(&req.params, vars);
+    let mut headers = kv(&req.headers, vars);
+    apply_auth(&req.auth, vars, &mut params, &mut headers);
     Request {
         name: req.name.clone(),
         method: req.method,
         url: substitute(&req.url, vars),
-        params: kv(&req.params, vars),
-        headers: kv(&req.headers, vars),
+        params,
+        headers,
         body,
+        auth: Auth::None,
+        pre_script: String::new(),
+        post_script: String::new(),
+    }
+}
+
+/// Turns the auth setting into a header / query parameter. An explicit user header wins.
+fn apply_auth(auth: &Auth, vars: &Vars, params: &mut Vec<KeyValue>, headers: &mut Vec<KeyValue>) {
+    let has =
+        |h: &[KeyValue], k: &str| h.iter().any(|x| x.enabled && x.key.eq_ignore_ascii_case(k));
+    match auth {
+        Auth::None => {}
+        Auth::Bearer { token } if !has(headers, "authorization") => headers.push(KeyValue::new(
+            "Authorization",
+            format!("Bearer {}", substitute(token, vars)),
+        )),
+        Auth::Basic { username, password } if !has(headers, "authorization") => {
+            use base64::Engine;
+            let cred = format!(
+                "{}:{}",
+                substitute(username, vars),
+                substitute(password, vars)
+            );
+            headers.push(KeyValue::new(
+                "Authorization",
+                format!(
+                    "Basic {}",
+                    base64::engine::general_purpose::STANDARD.encode(cred)
+                ),
+            ));
+        }
+        Auth::ApiKey {
+            key,
+            value,
+            in_header,
+        } if !key.is_empty() => {
+            let kv = KeyValue::new(substitute(key, vars), substitute(value, vars));
+            if *in_header {
+                headers.push(kv);
+            } else {
+                params.push(kv);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -106,6 +153,21 @@ mod tests {
             "https://x.io/{{path}}"
         );
         assert_eq!(substitute("open {{brace", &vars), "open {{brace");
+    }
+
+    #[test]
+    fn auth_becomes_header() {
+        let vars: Vars = [("t".to_string(), "abc".to_string())].into();
+        let mut r = Request::new("a", Method::Get, "http://x");
+        r.auth = Auth::Bearer {
+            token: "{{t}}".into(),
+        };
+        assert_eq!(resolve(&r, &vars).headers[0].value, "Bearer abc");
+        r.auth = Auth::Basic {
+            username: "u".into(),
+            password: "p".into(),
+        };
+        assert_eq!(resolve(&r, &vars).headers[0].value, "Basic dTpw");
     }
 
     #[test]

@@ -12,8 +12,7 @@ fi
 
 if [ -f src-tauri/tauri.conf.json ]; then
   [ -f package.json ] && { [ -f package-lock.json ] && npm ci || npm install; }
-  cargo install tauri-cli --version "^2" --locked 2>/dev/null || true
-  cargo tauri build
+  npx tauri build
 else
   cargo build --workspace --release
 fi
