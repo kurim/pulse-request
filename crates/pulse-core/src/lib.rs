@@ -2,6 +2,7 @@
 
 pub mod http;
 pub mod model;
+pub mod openapi;
 pub mod storage;
 pub mod vars;
 
@@ -18,6 +19,8 @@ pub enum Error {
     Io(#[from] std::io::Error),
     #[error("json error: {0}")]
     Json(#[from] serde_json::Error),
+    #[error("openapi error: {0}")]
+    OpenApi(String),
     #[error("invalid header: {0}")]
     Header(String),
 }

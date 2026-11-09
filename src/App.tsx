@@ -3,18 +3,24 @@ import EnvEditor from "./EnvEditor";
 import RequestPanel from "./RequestPanel";
 import ResponsePanel from "./ResponsePanel";
 import Sidebar from "./Sidebar";
-import { currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
+import TabBar from "./TabBar";
+import { closeTab, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
 
 export default function App() {
   onMount(() => {
     init();
-    addEventListener("keydown", (e) => e.ctrlKey && e.key === "Enter" && (e.preventDefault(), send()));
+    addEventListener("keydown", (e) => {
+      if (!e.ctrlKey) return;
+      if (e.key === "Enter") (e.preventDefault(), send());
+      else if (e.key === "w" && selected()) (e.preventDefault(), closeTab(selected()!));
+    });
   });
   return (
     <Show when={loaded()} fallback={<div class="p-6 text-zinc-400">{loadError() || "Lade Workspace …"}</div>}>
       <div class="flex h-full">
         <Sidebar />
         <main class="flex-1 min-w-0 flex flex-col">
+          <TabBar />
           <Show when={currentRequest()} fallback={
             <div class="m-auto text-zinc-500 text-center">Wähle links einen Request oder lege einen neuen an.<br />
               <span class="text-xs">Workspace: {workspacePath()}</span></div>}>
