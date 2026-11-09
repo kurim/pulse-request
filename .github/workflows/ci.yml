@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [windows-latest]
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
@@ -23,9 +23,7 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
-        if: matrix.os == 'ubuntu-latest'
       - run: cargo clippy --workspace --all-targets -- -D warnings
-        if: matrix.os == 'ubuntu-latest'
       - run: cargo test --workspace
 
   # Runs once the Tauri shell (Phase 3) exists in src-tauri/.
@@ -36,17 +34,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [windows-latest]
     steps:
       - uses: actions/checkout@v6
       - id: detect
         shell: bash
         run: |
           if [ -f src-tauri/tauri.conf.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.detect.outputs.present == 'true' && matrix.os == 'ubuntu-latest'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - if: steps.detect.outputs.present == 'true'
         uses: dtolnay/rust-toolchain@stable
       - if: steps.detect.outputs.present == 'true'
