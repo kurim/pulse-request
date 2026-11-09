@@ -5,5 +5,6 @@ import tailwind from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [solid(), tailwind()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  // Cargo writes to ./target (workspace root); watching it crashes Vite on Windows (EBUSY).
+  server: { port: 1420, strictPort: true, watch: { ignored: ["**/target/**", "**/src-tauri/**", "**/crates/**"] } },
 });
