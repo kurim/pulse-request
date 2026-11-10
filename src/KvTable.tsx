@@ -1,4 +1,4 @@
-import { For } from "solid-js";
+import { Index } from "solid-js";
 import type { KeyValue } from "./types";
 
 const HEADERS = ["Accept", "Accept-Language", "Authorization", "Cache-Control", "Content-Type", "Cookie", "If-None-Match", "Origin", "Referer", "User-Agent", "X-Requested-With"];
@@ -23,22 +23,22 @@ export default function KvTable(p: {
         <span /><span class="px-2">Key</span><span class="px-2">Value</span>
         {p.description && <span class="px-2">Description</span>}<span />
       </div>
-      <For each={[...p.rows, null]}>
-        {(r, i) => (
+      <Index each={[...p.rows, null]}>
+        {(row, i) => { const r = () => row(); return (
           <div class="grid gap-x-1 items-center px-1 border-t border-zinc-800" style={{ "grid-template-columns": cols(p.description) }}>
-            <input type="checkbox" class="!p-0 accent-emerald-500" checked={r?.enabled ?? false} disabled={!r}
-              onChange={(e) => set(i(), { enabled: e.currentTarget.checked })} />
-            <input class={cell} list={p.suggestHeaders ? "hdrs" : undefined} value={r?.key ?? ""} placeholder={r ? "" : "Key"}
-              onInput={(e) => set(i(), { key: e.currentTarget.value })} />
-            <input class={cell} value={r?.value ?? ""} placeholder={r ? "" : "Value"}
-              onInput={(e) => set(i(), { value: e.currentTarget.value })} />
-            {p.description && <input class={cell} value={r?.description ?? ""}
-              onInput={(e) => set(i(), { description: e.currentTarget.value })} />}
-            <button class="text-zinc-500 hover:text-red-400 px-1" classList={{ invisible: !r }}
-              onClick={() => p.onChange(p.rows.filter((_, j) => j !== i()))}>×</button>
+            <input type="checkbox" class="!p-0 accent-emerald-500" checked={r()?.enabled ?? false} disabled={!r()}
+              onChange={(e) => set(i, { enabled: e.currentTarget.checked })} />
+            <input class={cell} list={p.suggestHeaders ? "hdrs" : undefined} value={r()?.key ?? ""} placeholder={r() ? "" : "Key"}
+              onInput={(e) => set(i, { key: e.currentTarget.value })} />
+            <input class={cell} value={r()?.value ?? ""} placeholder={r() ? "" : "Value"}
+              onInput={(e) => set(i, { value: e.currentTarget.value })} />
+            {p.description && <input class={cell} value={r()?.description ?? ""}
+              onInput={(e) => set(i, { description: e.currentTarget.value })} />}
+            <button class="text-zinc-500 hover:text-red-400 px-1" classList={{ invisible: !r() }}
+              onClick={() => p.onChange(p.rows.filter((_, j) => j !== i))}>×</button>
           </div>
-        )}
-      </For>
+        ); }}
+      </Index>
     </div>
   );
 }

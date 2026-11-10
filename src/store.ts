@@ -203,11 +203,63 @@ function autosave<T>(read: () => T, cmd: string, arg: string) {
     const v = JSON.stringify(read());
     if (first) { first = false; return; } // skip the load itself
     clearTimeout(timer);
-    timer = setTimeout(() => invoke(cmd, { [arg]: JSON.parse(v) }).catch((e) => setLoadError(String(e))), 400);
+    timer = setTimeout(() => invoke(cmd, { [arg]: JSON.parse(v) }).catch((e) => setLoadError(String(e))), 800);
+  });
+}
+/** Flattens the tree: request paths -> JSON, folders contribute only their structure. */
+function snapshot(items: Item[], prefix: number[] = [], out = new Map<string, string>()) {
+  items.forEach((it, i) => {
+    const p = [...prefix, i];
+    if (it.kind === "folder") {
+      out.set(key(p), "F" + JSON.stringify({ ...it, items: it.items.length }));
+      snapshot(it.items, p, out);
+    } else out.set(key(p), "R" + JSON.stringify(it));
+  });
+  return out;
+}
+
+/** Collection saves: edits that only touch request contents go to disk one request at a time. */
+function autosaveCollection() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let prev: Map<string, string> | undefined;
+  let prevMeta = "";
+  let dirty = new Set<string>();
+  let full = false;
+  createEffect(() => {
+    if (!loaded()) return;
+    const c = ws.collection;
+    const meta = JSON.stringify({ name: c.name, scope: c.scope });
+    const snap = snapshot(c.items);
+    const old = prev;
+    const oldMeta = prevMeta;
+    prev = snap;
+    prevMeta = meta;
+    if (!old) return; // the load itself
+    const sameShape = old.size === snap.size && [...snap.keys()].every((k) => old.has(k));
+    for (const [k, v] of snap) {
+      if (old.get(k) === v) continue;
+      if (sameShape && v[0] === "R" && old.get(k)?.[0] === "R") dirty.add(k);
+      else full = true;
+    }
+    if (!sameShape || meta !== oldMeta) full = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const keys = [...dirty];
+      const all = full;
+      dirty = new Set();
+      full = false;
+      const run = all
+        ? invoke("save_collection", { collection: unwrap(ws.collection) })
+        : Promise.all(keys.map((k) => {
+            const path = k.split(".").map(Number);
+            return invoke("save_request", { path, request: unwrap(itemAt(path)) });
+          }));
+      run.catch((e) => setLoadError(String(e)));
+    }, 800);
   });
 }
 createRoot(() => {
-  autosave(() => ws.collection, "save_collection", "collection");
+  autosaveCollection();
   autosave(() => ws.environments, "save_environments", "environments");
 });
 
