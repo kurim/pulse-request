@@ -1,0 +1,238 @@
+//! Postman Collection v2.1 import (JSON). Scripts are taken over as-is: they run on the
+//! pm.* API of pulse-script (no pm.test/expect yet), descriptions become row descriptions.
+use crate::model::*;
+use crate::{Error, Result};
+use serde_json::Value;
+
+pub struct Imported {
+    pub collection: Collection,
+    /// Collection variables (`None` when the collection has none).
+    pub environment: Option<Environment>,
+}
+
+fn s(v: &Value) -> String {
+    v.as_str().unwrap_or_default().to_string()
+}
+
+/// Descriptions are either a string or `{content: ...}`.
+fn desc(v: &Value) -> String {
+    v.as_str()
+        .or_else(|| v["content"].as_str())
+        .unwrap_or_default()
+        .into()
+}
+
+fn row(v: &Value) -> KeyValue {
+    KeyValue {
+        key: s(&v["key"]),
+        value: s(&v["value"]),
+        enabled: !v["disabled"].as_bool().unwrap_or(false),
+        description: desc(&v["description"]),
+    }
+}
+
+fn rows(v: &Value) -> Vec<KeyValue> {
+    v.as_array()
+        .map(|a| a.iter().map(row).collect())
+        .unwrap_or_default()
+}
+
+/// `exec` is an array of lines or one string.
+fn script(events: &Value, listen: &str) -> String {
+    events
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|e| e["listen"] == listen)
+        .map(|e| match &e["script"]["exec"] {
+            Value::Array(l) => l.iter().map(s).collect::<Vec<_>>().join("\n"),
+            o => s(o),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn auth(a: &Value) -> Auth {
+    let get = |kind: &str, key: &str| {
+        a[kind]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|x| x["key"] == key)
+            .map(|x| s(&x["value"]))
+            .unwrap_or_default()
+    };
+    match a["type"].as_str() {
+        Some("bearer") => Auth::Bearer {
+            token: get("bearer", "token"),
+        },
+        Some("basic") => Auth::Basic {
+            username: get("basic", "username"),
+            password: get("basic", "password"),
+        },
+        Some("apikey") => Auth::ApiKey {
+            key: get("apikey", "key"),
+            value: get("apikey", "value"),
+            in_header: get("apikey", "in") != "query",
+        },
+        _ => Auth::None,
+    }
+}
+
+fn body(b: &Value) -> Body {
+    match b["mode"].as_str() {
+        Some("raw") => Body::Raw {
+            kind: match b["options"]["raw"]["language"].as_str() {
+                Some("json") => RawKind::Json,
+                Some("xml") => RawKind::Xml,
+                _ => RawKind::Text,
+            },
+            content: s(&b["raw"]),
+        },
+        Some("urlencoded") => Body::UrlEncoded {
+            fields: rows(&b["urlencoded"]),
+        },
+        Some("formdata") => Body::FormData {
+            fields: b["formdata"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|f| FormField {
+                    key: s(&f["key"]),
+                    value: if f["type"] == "file" {
+                        FormValue::File(s(&f["src"]).into())
+                    } else {
+                        FormValue::Text(s(&f["value"]))
+                    },
+                    enabled: !f["disabled"].as_bool().unwrap_or(false),
+                })
+                .collect(),
+        },
+        Some("graphql") => Body::Graphql {
+            query: s(&b["graphql"]["query"]),
+            variables: s(&b["graphql"]["variables"]),
+        },
+        _ => Body::None,
+    }
+}
+
+fn request(item: &Value) -> Request {
+    let r = &item["request"];
+    // `request` may be just a URL string
+    let url = if r.is_string() { &r["x"] } else { &r["url"] };
+    let raw = r
+        .as_str()
+        .or_else(|| url.as_str())
+        .map(String::from)
+        .unwrap_or_else(|| s(&url["raw"]));
+    let (base, query) = match raw.split_once('?') {
+        Some((b, q)) => (b.to_string(), q.to_string()),
+        None => (raw, String::new()),
+    };
+    let method = match s(&r["method"]).to_uppercase().as_str() {
+        "POST" => Method::Post,
+        "PUT" => Method::Put,
+        "PATCH" => Method::Patch,
+        "DELETE" => Method::Delete,
+        "HEAD" => Method::Head,
+        "OPTIONS" => Method::Options,
+        _ => Method::Get,
+    };
+    let mut req = Request::new(s(&item["name"]), method, base);
+    // The query lives in `params`; fall back to parsing the raw string.
+    req.params = if url["query"].is_array() {
+        rows(&url["query"])
+    } else {
+        query
+            .split('&')
+            .filter_map(|p| p.split_once('=').or((!p.is_empty()).then_some((p, ""))))
+            .map(|(k, v)| KeyValue::new(k, v))
+            .collect()
+    };
+    req.headers = rows(&r["header"]);
+    req.body = body(&r["body"]);
+    req.auth = auth(&r["auth"]);
+    req.description = desc(&r["description"]);
+    if req.description.is_empty() {
+        req.description = desc(&item["description"]);
+    }
+    req.pre_script = script(&item["event"], "prerequest");
+    req.post_script = script(&item["event"], "test");
+    req
+}
+
+fn items(list: &Value) -> Vec<Item> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .map(|i| {
+            if i["item"].is_array() {
+                Item::Folder {
+                    name: s(&i["name"]),
+                    items: items(&i["item"]),
+                }
+            } else {
+                Item::Request(request(i))
+            }
+        })
+        .collect()
+}
+
+pub fn is_postman(v: &Value) -> bool {
+    v["item"].is_array() && v["openapi"].is_null()
+}
+
+pub fn import(text: &str) -> Result<Imported> {
+    let v: Value = serde_json::from_str(text)?;
+    if !is_postman(&v) {
+        return Err(Error::OpenApi("not a Postman collection".into()));
+    }
+    let name = s(&v["info"]["name"]);
+    let vars = rows(&v["variable"]);
+    Ok(Imported {
+        environment: (!vars.is_empty()).then(|| Environment {
+            name: name.clone(),
+            variables: vars,
+        }),
+        collection: Collection {
+            name,
+            items: items(&v["item"]),
+        },
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn imports_v21() {
+        let i = import(
+            r#"{"info":{"name":"Demo","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+            "variable":[{"key":"baseUrl","value":"https://x.io"}],
+            "item":[{"name":"Users","item":[{"name":"Create","request":{"method":"POST","description":"Makes one",
+              "header":[{"key":"X-A","value":"1","description":"hdr"}],
+              "url":{"raw":"{{baseUrl}}/u?a=1","query":[{"key":"a","value":"1","disabled":true}]},
+              "body":{"mode":"raw","raw":"{}","options":{"raw":{"language":"json"}}},
+              "auth":{"type":"bearer","bearer":[{"key":"token","value":"{{t}}"}]}},
+              "event":[{"listen":"prerequest","script":{"exec":["pm.environment.set('a','b');"]}}]}]},
+              {"name":"Ping","request":"https://x.io/ping"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(i.environment.unwrap().variables[0].key, "baseUrl");
+        let Item::Folder { items, .. } = &i.collection.items[0] else {
+            panic!()
+        };
+        let Item::Request(r) = &items[0] else {
+            panic!()
+        };
+        assert_eq!((r.method, r.url.as_str()), (Method::Post, "{{baseUrl}}/u"));
+        assert_eq!(r.description, "Makes one");
+        assert!(!r.params[0].enabled && r.headers[0].description == "hdr");
+        assert!(matches!(r.auth, Auth::Bearer { .. }) && r.pre_script.contains("pm.environment"));
+        let Item::Request(p) = &i.collection.items[1] else {
+            panic!()
+        };
+        assert_eq!(p.url, "https://x.io/ping");
+    }
+}

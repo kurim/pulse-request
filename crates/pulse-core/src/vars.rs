@@ -97,6 +97,7 @@ pub fn resolve(req: &Request, vars: &Vars) -> Request {
         auth: Auth::None,
         pre_script: String::new(),
         post_script: String::new(),
+        description: String::new(),
     }
 }
 

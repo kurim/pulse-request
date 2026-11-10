@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { addItem, editTree, envName, itemAt, key, newRequest, removeItem, renameItem, selected, setEditingEnvs, setEnvName, setSelected, ws, type Path } from "./store";
+import { addItem, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, newRequest, openTab, removeItem, renameItem, selected, setEditingEnvs, setEnvName, ws, type Path } from "./store";
 import { METHOD_COLOR, type Item } from "./types";
 
 const eq = (a: Path | null, b: Path) => !!a && key(a) === key(b);
@@ -19,7 +19,7 @@ function Node(p: { item: Item; path: Path; depth: number }) {
   const btn = "opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-white px-0.5";
   return (
     <Show when={p.item.kind === "folder" ? (p.item as Extract<Item, { kind: "folder" }>) : undefined} fallback={
-      <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path) }} style={pad} onClick={() => setSelected(p.path)}>
+      <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path) }} style={pad} onClick={() => openTab(p.path)}>
         <span class={`w-10 text-[10px] font-bold ${METHOD_COLOR[(p.item as any).method as keyof typeof METHOD_COLOR]}`}>{(p.item as any).method}</span>
         {name()}
         <button class={btn} title="Löschen" onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}>×</button>
@@ -38,13 +38,34 @@ function Node(p: { item: Item; path: Path; depth: number }) {
   );
 }
 
+function ShareMenu() {
+  const [open, setOpen] = createSignal(false);
+  const item = "block w-full text-left px-3 py-1 hover:bg-zinc-700 normal-case tracking-normal text-zinc-200";
+  const run = (f: () => unknown) => () => { setOpen(false); f(); };
+  return (
+    <span>
+      <button title="Import / Export" class="hover:text-white" onClick={() => setOpen(!open())}>⇅</button>
+      <Show when={open()}>
+        <div class="absolute left-2 right-2 top-9 z-10 bg-zinc-800 border border-zinc-700 rounded shadow-lg py-1 text-xs">
+          <button class={item} onClick={run(importFile)}>Importieren (OpenAPI, Postman, .pulse.json)</button>
+          <button class={item} onClick={run(() => exportBundle(false))}>Export: Collection (.pulse.json)</button>
+          <button class={item} onClick={run(() => exportBundle(true))}>Export: Collection + Environments</button>
+          <button class={item} onClick={run(() => exportOpenApi(true))}>Export: OpenAPI YAML</button>
+          <button class={item} onClick={run(() => exportOpenApi(false))}>Export: OpenAPI JSON</button>
+        </div>
+      </Show>
+    </span>
+  );
+}
+
 export default function Sidebar() {
   const head = "flex items-center justify-between px-3 py-2 text-xs uppercase tracking-wide text-zinc-500";
   return (
-    <aside class="w-64 shrink-0 border-r border-zinc-800 flex flex-col bg-zinc-900/60">
+    <aside class="relative w-64 shrink-0 border-r border-zinc-800 flex flex-col bg-zinc-900/60">
       <div class={head}>
         <span>Collections</span>
         <span class="flex gap-2 text-sm">
+          <ShareMenu />
           <button title="Neuer Request" class="hover:text-white" onClick={() => addItem(null, newRequest())}>＋</button>
           <button title="Neuer Ordner" class="hover:text-white" onClick={() => addItem(null, { kind: "folder", name: "Neuer Ordner", items: [] })}>📁</button>
         </span>

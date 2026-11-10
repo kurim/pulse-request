@@ -15,7 +15,9 @@ export const [ws, setWs] = createStore<{ collection: Collection; environments: E
 export const [workspacePath, setWorkspacePath] = createSignal("");
 export const [loaded, setLoaded] = createSignal(false);
 export const [loadError, setLoadError] = createSignal("");
+/** `selected` is the active tab; `tabs` are the open request paths. */
 export const [selected, setSelected] = createSignal<Path | null>(null);
+export const [tabs, setTabs] = createSignal<Path[]>([]);
 export const [envName, setEnvNameRaw] = createSignal(localStorage.getItem("pulse.env") ?? "");
 export const [editingEnvs, setEditingEnvs] = createSignal(false);
 export const [replies, setReplies] = createStore<Record<string, Reply>>({});
@@ -66,12 +68,26 @@ export function editTree(fn: (items: Item[]) => void) {
   setReplies(reconcile({}));
 }
 
+export function openTab(p: Path) {
+  if (!tabs().some((t) => key(t) === key(p))) setTabs([...tabs(), p]);
+  setSelected(p);
+}
+
+export function closeTab(p: Path) {
+  const list = tabs();
+  const i = list.findIndex((t) => key(t) === key(p));
+  if (i < 0) return;
+  const rest = list.filter((_, j) => j !== i);
+  setTabs(rest);
+  if (selected() && key(selected()!) === key(p)) setSelected(rest[Math.min(i, rest.length - 1)] ?? null);
+}
+
 export function addItem(folder: Path | null, item: Item) {
   editTree((root) => {
     const list = folder ? (itemAt(folder, root) as Extract<Item, { kind: "folder" }>).items : root;
     list.push(item);
   });
-  if (item.kind === "request") setSelected([...(folder ?? []), (folder ? (itemAt(folder) as any).items : ws.collection.items).length - 1]);
+  if (item.kind === "request") openTab([...(folder ?? []), (folder ? (itemAt(folder) as any).items : ws.collection.items).length - 1]);
 }
 
 export function removeItem(p: Path) {
@@ -79,7 +95,17 @@ export function removeItem(p: Path) {
     const parent = p.length > 1 ? (itemAt(p.slice(0, -1), root) as Extract<Item, { kind: "folder" }>).items : root;
     parent.splice(p[p.length - 1], 1);
   });
-  setSelected(null);
+  // Paths below the removed item vanish; later siblings (and their children) shift down by one.
+  const d = p.length - 1;
+  const remap = (t: Path): Path | null => {
+    if (t.length < p.length || p.slice(0, d).some((x, i) => x !== t[i])) return t;
+    if (t[d] === p[d]) return null;
+    return t[d] > p[d] ? t.map((x, i) => (i === d ? x - 1 : x)) : t;
+  };
+  const sel = selected();
+  const rest = tabs().map(remap).filter((t): t is Path => !!t);
+  setTabs(rest);
+  setSelected((sel && remap(sel)) ?? rest[rest.length - 1] ?? null);
 }
 
 export function renameItem(p: Path, name: string) {
@@ -165,4 +191,75 @@ function applyEnvironment(env: Record<string, string>) {
       else if (row.value !== v) row.value = v;
     }
   }));
+}
+
+// ---- import / export ---------------------------------------------------------
+// Bundle = one JSON file with collection (+ optionally environments) for sharing via Git.
+
+const BUNDLE = "pulserequest";
+const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(unwrap(v)));
+
+/** Adds an imported collection as a new top-level folder (never overwrites) plus its environments. */
+function merge(c: Collection, envs: Environment[]) {
+  setWs("collection", "items", produce((r) => { r.push({ kind: "folder", name: c.name, items: c.items }); }));
+  setWs("environments", produce((list) => {
+    for (const e of envs) {
+      let name = e.name, n = 2;
+      while (list.some((x) => x.name === name)) name = `${e.name} (${n++})`;
+      list.push({ ...e, name });
+    }
+  }));
+}
+
+export function pickFile(accept: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    const i = document.createElement("input");
+    i.type = "file";
+    i.accept = accept;
+    i.onchange = () => resolve(i.files?.[0]?.text() as Promise<string> ?? null);
+    i.oncancel = () => resolve(null);
+    i.click();
+  });
+}
+
+export function download(name: string, text: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** Imports a PulseRequest bundle, a Postman v2.1 collection (.json) or an OpenAPI 3.x spec (.json/.yaml). */
+export async function importFile() {
+  const text = await pickFile(".json,.yaml,.yml");
+  if (!text) return;
+  try {
+    let bundle: any;
+    try { bundle = JSON.parse(text); } catch { /* YAML */ }
+    if (bundle?.[BUNDLE]) merge(bundle.collection, bundle.environments ?? []);
+    else {
+      const r = await invoke<{ collection: Collection; environment: Environment | null }>("import_spec", { text });
+      merge(r.collection, r.environment ? [r.environment] : []);
+    }
+    setLoadError("");
+  } catch (e) {
+    setLoadError(`Import fehlgeschlagen: ${e}`);
+  }
+}
+
+export function exportBundle(withEnvs: boolean) {
+  download(`${ws.collection.name || "collection"}.pulse.json`, JSON.stringify({
+    [BUNDLE]: 1, collection: clone(ws.collection), environments: withEnvs ? clone(ws.environments) : [],
+  }, null, 2) + "\n");
+}
+
+export async function exportOpenApi(yaml: boolean) {
+  const base = activeEnv()?.variables.find((v) => v.key === "baseUrl" && v.enabled)?.value;
+  try {
+    const text = await invoke<string>("export_openapi", { collection: clone(ws.collection), baseUrl: base ?? null, yaml });
+    download(`${ws.collection.name || "openapi"}.openapi.${yaml ? "yaml" : "json"}`, text);
+  } catch (e) {
+    setLoadError(`Export fehlgeschlagen: ${e}`);
+  }
 }

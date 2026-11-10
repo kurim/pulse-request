@@ -4,7 +4,7 @@ import KvTable from "./KvTable";
 import { cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
 import { METHOD_COLOR, METHODS, type Auth, type Body, type Method, type RawKind } from "./types";
 
-const TABS = ["Params", "Auth", "Headers", "Body", "Pre-request Script", "Tests"] as const;
+const TABS = ["Params", "Auth", "Headers", "Body", "Pre-request Script", "Tests", "Docs"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function RequestPanel() {
@@ -15,7 +15,7 @@ export default function RequestPanel() {
     t === "Params" ? req().params.filter((x) => x.enabled && x.key).length
     : t === "Headers" ? req().headers.filter((x) => x.enabled && x.key).length
     : t === "Pre-request Script" ? +!!req().pre_script.trim()
-    : t === "Tests" ? +!!req().post_script.trim() : 0;
+    : t === "Tests" ? +!!req().post_script.trim() : t === "Docs" ? +!!req().description?.trim() : 0;
 
   return (
     <div class="flex flex-col h-full min-h-0">
@@ -57,6 +57,10 @@ export default function RequestPanel() {
           <Match when={tab() === "Pre-request Script"}>
             <Script value={req().pre_script} onChange={(v) => updateRequest((r) => (r.pre_script = v))}
               hint="Läuft vor dem Senden. Beispiel: pm.request.headers.set('X-Nonce', pm.crypto.randomHex(16))" />
+          </Match>
+          <Match when={tab() === "Docs"}>
+            <textarea class="w-full h-full resize-none p-3" placeholder="Beschreibung / Notizen zu diesem Request"
+              value={req().description ?? ""} onInput={(e) => updateRequest((r) => (r.description = e.currentTarget.value))} />
           </Match>
           <Match when={tab() === "Tests"}>
             <Script value={req().post_script} onChange={(v) => updateRequest((r) => (r.post_script = v))}

@@ -150,6 +150,9 @@ pub struct Request {
     /// JavaScript run after the response arrived.
     #[serde(default)]
     pub post_script: String,
+    /// Free-text documentation (imported from OpenAPI / Postman).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub description: String,
 }
 
 impl Request {
@@ -164,6 +167,7 @@ impl Request {
             auth: Auth::None,
             pre_script: String::new(),
             post_script: String::new(),
+            description: String::new(),
         }
     }
 }

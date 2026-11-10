@@ -81,6 +81,38 @@ fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
     })
 }
 
+#[derive(Serialize)]
+struct Imported {
+    collection: Collection,
+    environment: Option<Environment>,
+}
+
+#[tauri::command]
+fn import_spec(text: String) -> Result<Imported, String> {
+    // Postman collections and OpenAPI specs are told apart by their shape.
+    if let Ok(p) = pulse_core::postman::import(&text) {
+        return Ok(Imported {
+            collection: p.collection,
+            environment: p.environment,
+        });
+    }
+    let i = pulse_core::openapi::import(&text).map_err(|e| e.to_string())?;
+    Ok(Imported {
+        collection: i.collection,
+        environment: Some(i.environment),
+    })
+}
+
+#[tauri::command]
+fn export_openapi(
+    collection: Collection,
+    base_url: Option<String>,
+    yaml: bool,
+) -> Result<String, String> {
+    pulse_core::openapi::export_string(&collection, base_url.as_deref(), yaml)
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn save_collection(app: State<'_, App>, collection: Collection) -> Result<(), String> {
     storage::save_collection(&app.dir, &collection).map_err(|e| e.to_string())
@@ -190,6 +222,8 @@ pub fn run() {
             load_workspace,
             save_collection,
             save_environments,
+            import_spec,
+            export_openapi,
             send_request,
             cancel_request
         ])
