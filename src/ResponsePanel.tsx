@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
 import { key, replies, selected, sending } from "./store";
@@ -61,6 +62,8 @@ export default function ResponsePanel() {
               </tbody></table>
             </Match>
             <Match when={tab() === "Cookies"}>
+              <div class="px-3 pt-2 text-xs text-zinc-500">Cookies werden automatisch gespeichert und mitgeschickt (bis zum Beenden der App).
+                <button class="ml-2 underline hover:text-white" onClick={() => invoke("clear_cookies")}>Cookie-Jar leeren</button></div>
               <ul class="p-3 text-xs space-y-1 font-mono">
                 <For each={cookies()} fallback={<li class="text-zinc-500">Keine Set-Cookie-Header.</li>}>{(c) => <li class="break-all">{c}</li>}</For>
               </ul>

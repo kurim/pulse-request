@@ -122,8 +122,8 @@ fn random(ctx: &Ctx<'_>, n: usize) -> rquickjs::Result<Vec<u8>> {
 
 fn rsa_sign(pem: &str, data: &str) -> Result<String, String> {
     use base64::Engine;
-    // Keys pasted/saved by Windows tools may carry NUL padding or a BOM.
-    let pem = pem.replace('\0', "");
+    // Keys pasted/saved by Windows tools may carry NUL padding, a BOM or stray CRs.
+    let pem = pem.replace(['\0', '\r'], "");
     let pem = pem.trim_start_matches('\u{feff}').trim();
     if !pem.starts_with("-----BEGIN") {
         let head: String = pem.chars().take(20).collect();

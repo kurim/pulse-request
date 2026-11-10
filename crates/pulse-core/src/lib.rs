@@ -7,7 +7,7 @@ pub mod postman;
 pub mod storage;
 pub mod vars;
 
-pub use http::{execute, Client};
+pub use http::{client, execute, Client};
 pub use model::*;
 
 #[derive(Debug, thiserror::Error)]

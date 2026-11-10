@@ -95,7 +95,10 @@ fn rsa_sign_verifies() {
     // NUL padding and a BOM (Windows file leftovers) must not break the key
     s.environment.insert(
         "PRIVATE_KEY".into(),
-        format!("\u{feff}{}\0\0\n", pem.replace("\n", "\r\n")),
+        format!(
+            "\u{feff}{}\0\0\n",
+            pem.replace("\r\n", "\n").replace('\n', "\r\n")
+        ),
     );
     let o = run(
         r#"const sig = pm.crypto.rsaSignSha256(pm.environment.get("PRIVATE_KEY"), "payload");

@@ -201,3 +201,32 @@ async fn per_request_timeout_applies() {
         .await
         .is_err());
 }
+
+#[tokio::test]
+async fn cookie_jar_keeps_cookies_between_requests() {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/", l.local_addr().unwrap());
+    let h = tokio::spawn(async move {
+        let mut seen = vec![];
+        for set in ["Set-Cookie: sid=abc\r\n", ""] {
+            let (mut s, _) = l.accept().await.unwrap();
+            let mut buf = vec![0u8; 4096];
+            let n = s.read(&mut buf).await.unwrap();
+            seen.push(String::from_utf8_lossy(&buf[..n]).to_lowercase());
+            let r =
+                format!("HTTP/1.1 200 OK\r\n{set}Content-Length: 0\r\nConnection: close\r\n\r\n");
+            s.write_all(r.as_bytes()).await.unwrap();
+        }
+        seen
+    });
+    let c = client();
+    let req = Request::new("t", Method::Get, url);
+    for _ in 0..2 {
+        execute(&c, &req, &HashMap::new()).await.unwrap();
+    }
+    let seen = h.await.unwrap();
+    assert!(
+        !seen[0].contains("cookie:") && seen[1].contains("cookie: sid=abc"),
+        "{seen:?}"
+    );
+}

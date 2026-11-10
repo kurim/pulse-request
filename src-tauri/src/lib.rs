@@ -13,7 +13,7 @@ use tauri::{Manager, State};
 use tokio::task::AbortHandle;
 
 struct App {
-    client: Client,
+    client: Mutex<Client>,
     dir: PathBuf,
     running: Mutex<HashMap<String, AbortHandle>>,
     /// Last saved collection, so single-request saves need no full tree from the UI.
@@ -141,6 +141,11 @@ async fn save_file(
     let path = path.into_path().map_err(|e| e.to_string())?;
     std::fs::write(&path, text).map_err(|e| e.to_string())?;
     Ok(Some(path.display().to_string()))
+}
+
+#[tauri::command]
+fn clear_cookies(app: State<'_, App>) {
+    *app.client.lock().unwrap() = pulse_core::client();
 }
 
 #[tauri::command]
@@ -287,7 +292,7 @@ async fn send_request(
     secrets::read_files(&app.dir, &mut environment)?;
     secrets::read_files(&app.dir, &mut globals)?;
     let task = tauri::async_runtime::spawn(flow(
-        app.client.clone(),
+        app.client.lock().unwrap().clone(),
         request,
         environment,
         globals,
@@ -318,7 +323,7 @@ pub fn run() {
                 .map(PathBuf::from)
                 .unwrap_or(app.path().app_data_dir()?.join("workspace"));
             app.manage(App {
-                client: Client::new(),
+                client: Mutex::new(pulse_core::client()),
                 dir,
                 running: Mutex::default(),
                 mirror: Mutex::default(),
@@ -333,6 +338,7 @@ pub fn run() {
             import_spec,
             export_openapi,
             save_file,
+            clear_cookies,
             send_request,
             cancel_request
         ])
