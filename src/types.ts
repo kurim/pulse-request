@@ -27,7 +27,7 @@ export interface Request {
   pre_script: string; post_script: string; description?: string;
 }
 /** What a collection or folder passes down to everything below it. */
-export interface Scope { description: string; auth: Auth; pre_script: string; post_script: string; variables: KeyValue[] }
+export interface Scope { description: string; auth: Auth; pre_script: string; post_script: string; variables: KeyValue[]; environment?: string }
 export const emptyScope = (): Scope => ({ description: "", auth: { type: "inherit" }, pre_script: "", post_script: "", variables: [] });
 export type Item =
   | { kind: "folder"; name: string; items: Item[]; scope: Scope }

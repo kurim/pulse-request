@@ -210,6 +210,9 @@ pub struct Scope {
     /// Lower precedence than the active environment.
     #[serde(default)]
     pub variables: Vec<KeyValue>,
+    /// Name of the environment to activate automatically when working below this node.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
 }
 
 fn inherit() -> Auth {
@@ -224,6 +227,7 @@ impl Default for Scope {
             pre_script: String::new(),
             post_script: String::new(),
             variables: vec![],
+            environment: None,
         }
     }
 }

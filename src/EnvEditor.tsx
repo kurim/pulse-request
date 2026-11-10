@@ -1,7 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
 import { produce } from "solid-js/store";
 import KvTable from "./KvTable";
-import { setEditingEnvs, setEnvName, envName, ws, setWs } from "./store";
+import { renameEnvBinding, setEditingEnvs, setEnvName, envName, ws, setWs } from "./store";
 
 export default function EnvEditor() {
   const [idx, setIdx] = createSignal(Math.max(0, ws.environments.findIndex((e) => e.name === envName())));
@@ -20,7 +20,7 @@ export default function EnvEditor() {
           <Show when={env()}>
             <input class="flex-1" value={env().name} onChange={(e) => {
               const old = env().name; const n = e.currentTarget.value.trim() || old;
-              setWs("environments", idx(), "name", n); if (envName() === old) setEnvName(n);
+              setWs("environments", idx(), "name", n); renameEnvBinding(old, n); if (envName() === old) setEnvName(n);
             }} />
             <button class="px-2 py-1 bg-zinc-800 hover:bg-red-800 rounded" onClick={() => {
               const gone = env().name;
