@@ -373,12 +373,10 @@ export function pickFile(accept: string): Promise<string | null> {
   });
 }
 
-export function download(name: string, text: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+/** Native save dialog (Rust side); a blob <a download> does nothing in the Tauri WebView. */
+export async function download(name: string, text: string) {
+  try { await invoke("save_file", { name, text }); }
+  catch (e) { setLoadError(`Export fehlgeschlagen: ${e}`); }
 }
 
 /** Imports a PulseRequest bundle, a Postman v2.1 collection (.json) or an OpenAPI 3.x spec (.json/.yaml). */
@@ -404,17 +402,27 @@ const stripSecrets = (e: Environment): Environment => ({
   ...e, variables: e.variables.map((v) => (v.kind === "secret" ? { ...v, value: "" } : v)),
 });
 
-export function exportBundle(withEnvs: boolean) {
-  download(`${ws.collection.name || "collection"}.pulse.json`, JSON.stringify({
-    [BUNDLE]: 1, collection: clone(ws.collection), environments: withEnvs ? clone(ws.environments).map(stripSecrets) : [],
+const fileName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "_").trim() || "export";
+
+/** The whole collection (path = null/[]) or a single request/folder, wrapped as a collection. */
+function scoped(path: Path | null): Collection {
+  const it = path?.length ? itemAt(path) : undefined;
+  return clone(it ? { name: it.name, items: [it], scope: emptyScope() } : ws.collection);
+}
+
+export function exportBundle(withEnvs: boolean, path: Path | null = null) {
+  const c = scoped(path);
+  return download(`${fileName(c.name || "collection")}.pulse.json`, JSON.stringify({
+    [BUNDLE]: 1, collection: c, environments: withEnvs ? clone(ws.environments).map(stripSecrets) : [],
   }, null, 2) + "\n");
 }
 
-export async function exportOpenApi(yaml: boolean) {
+export async function exportOpenApi(yaml: boolean, path: Path | null = null) {
   const base = activeEnv()?.variables.find((v) => v.key === "baseUrl" && v.enabled)?.value;
+  const c = scoped(path);
   try {
-    const text = await invoke<string>("export_openapi", { collection: clone(ws.collection), baseUrl: base ?? null, yaml });
-    download(`${ws.collection.name || "openapi"}.openapi.${yaml ? "yaml" : "json"}`, text);
+    const text = await invoke<string>("export_openapi", { collection: c, baseUrl: base ?? null, yaml });
+    await download(`${fileName(c.name || "openapi")}.openapi.${yaml ? "yaml" : "json"}`, text);
   } catch (e) {
     setLoadError(`Export fehlgeschlagen: ${e}`);
   }

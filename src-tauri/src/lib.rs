@@ -123,6 +123,22 @@ fn export_openapi(
         .map_err(|e| e.to_string())
 }
 
+/// Native "save as" dialog + write; WebView2 ignores blob-URL downloads. Returns the chosen path (None = cancelled).
+#[tauri::command]
+async fn save_file(
+    app: tauri::AppHandle,
+    name: String,
+    text: String,
+) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(path) = app.dialog().file().set_file_name(name).blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, text).map_err(|e| e.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
 #[tauri::command]
 fn save_collection(app: State<'_, App>, collection: Collection) -> Result<(), String> {
     let mut mirror = app.mirror.lock().unwrap();
@@ -253,6 +269,7 @@ fn cancel_request(app: State<'_, App>, id: String) {
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // PULSE_WORKSPACE lets you point the app at a git checkout of a collection.
             let dir = std::env::var_os("PULSE_WORKSPACE")
@@ -273,6 +290,7 @@ pub fn run() {
             save_environments,
             import_spec,
             export_openapi,
+            save_file,
             send_request,
             cancel_request
         ])

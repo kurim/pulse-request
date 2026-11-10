@@ -2,6 +2,9 @@ import { createSignal, For, Show } from "solid-js";
 import { addItem, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
 import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
+const [ctx, setCtx] = createSignal<{ x: number; y: number; path: Path } | null>(null);
+const onCtx = (path: Path) => (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); setCtx({ x: e.clientX, y: e.clientY, path }); };
+
 const eq = (a: Path | null, b: Path) => !!a && key(a) === key(b);
 
 /** HTML5 drag & drop for a tree row: top/bottom quarter = before/after, middle of a folder = into. */
@@ -45,13 +48,13 @@ function Node(p: { item: Item; path: Path; depth: number }) {
   const btn = "opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-white px-0.5";
   return (
     <Show when={p.item.kind === "folder" ? (p.item as Extract<Item, { kind: "folder" }>) : undefined} fallback={
-      <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, false)} onClick={() => openTab(p.path)}>
+      <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, false)} onClick={() => openTab(p.path)} onContextMenu={onCtx(p.path)}>
         <span class={`w-10 text-[10px] font-bold ${METHOD_COLOR[(p.item as any).method as keyof typeof METHOD_COLOR]}`}>{(p.item as any).method}</span>
         {name()}
         <button class={btn} title="Löschen" onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}>×</button>
       </div>}>
       {(f) => (<>
-        <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, true)} onClick={() => { setOpen(true); openTab(p.path); }}>
+        <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, true)} onContextMenu={onCtx(p.path)} onClick={() => { setOpen(true); openTab(p.path); }}>
           <span class="w-4 text-zinc-500 hover:text-white" onClick={(e) => { e.stopPropagation(); setOpen(!open()); }}>{open() ? "▾" : "▸"}</span>{name()}
           <button class={btn} title="Request hinzufügen" onClick={(e) => { e.stopPropagation(); setOpen(true); addItem(p.path, newRequest()); }}>+</button>
           <button class={btn} title="Löschen" onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}>×</button>
@@ -102,6 +105,19 @@ export default function Sidebar() {
         onDrop={(e) => { e.preventDefault(); const f = dragging(); if (f) moveItem(f, null, "into"); setDragging(null); setDropTarget(null); }}>
         <For each={ws.collection.items}>{(it, i) => <Node item={it} path={[i()]} depth={0} />}</For>
       </div>
+      <Show when={ctx()}>{(c) => {
+        const mi = "block w-full text-left px-3 py-1 hover:bg-zinc-700";
+        const go = (f: () => unknown) => () => { setCtx(null); f(); };
+        return (<>
+          <div class="fixed inset-0 z-20" onClick={() => setCtx(null)} onContextMenu={(e) => { e.preventDefault(); setCtx(null); }} />
+          <div class="fixed z-30 bg-zinc-800 border border-zinc-700 rounded shadow-lg py-1 text-xs min-w-48" style={{ left: `${c().x}px`, top: `${c().y}px` }}>
+            <button class={mi} onClick={go(() => exportBundle(false, c().path))}>Export: .pulse.json</button>
+            <button class={mi} onClick={go(() => exportOpenApi(true, c().path))}>Export: OpenAPI YAML</button>
+            <button class={mi} onClick={go(() => exportOpenApi(false, c().path))}>Export: OpenAPI JSON</button>
+            <button class={`${mi} text-red-400`} onClick={go(() => removeItem(c().path))}>Löschen</button>
+          </div>
+        </>);
+      }}</Show>
       <div class="border-t border-zinc-800">
         <div class={head}>
           <span>Environments</span>
