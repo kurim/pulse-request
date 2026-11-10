@@ -4,7 +4,7 @@ use pulse_core::{
     inherit_from, storage, vars, Client, Collection, Environment, Item, KeyValue, Method, Request,
     Scope,
 };
-use pulse_script::{LogLine, ScriptState};
+use pulse_script::{LogLine, ScriptState, TestResult};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -36,6 +36,7 @@ struct SendResult {
     size: usize,
     time_ms: u64,
     logs: Vec<LogLine>,
+    tests: Vec<TestResult>,
     /// Environment after the scripts ran (pm.environment.set persists here).
     environment: HashMap<String, String>,
 }
@@ -199,6 +200,7 @@ async fn flow(
     });
     let mut script_vars = HashMap::new();
     let mut logs = vec![];
+    let mut tests = vec![];
 
     let pre = [inherited.pre, vec![req.pre_script.clone()]].concat();
     for code in pre.into_iter().filter(|c| !c.trim().is_empty()) {
@@ -209,6 +211,7 @@ async fn flow(
         environment = out.state.environment;
         script_vars = out.state.variables;
         logs.extend(out.logs);
+        tests.extend(out.tests);
     }
 
     // shortcut: scope variables are not visible to pm.variables.get, only to {{var}}
@@ -227,6 +230,7 @@ async fn flow(
         let out = script(code, state, "After-response script").await?;
         environment = out.state.environment;
         logs.extend(out.logs);
+        tests.extend(out.tests);
     }
 
     Ok(SendResult {
@@ -237,6 +241,7 @@ async fn flow(
         body: resp.text(),
         time_ms: resp.time_ms as u64,
         logs,
+        tests,
         environment,
     })
 }

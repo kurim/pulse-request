@@ -35,6 +35,14 @@ pub struct LogLine {
     pub message: String,
 }
 
+/// One `pm.test` result; a failed assertion records the message instead of aborting the script.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TestResult {
+    pub name: String,
+    pub passed: bool,
+    pub error: String,
+}
+
 /// State a script can read and change. Pass `response` for after-response scripts.
 #[derive(Debug, Clone, Default)]
 pub struct ScriptState {
@@ -69,6 +77,7 @@ impl ScriptState {
 pub struct ScriptOutput {
     pub state: ScriptState,
     pub logs: Vec<LogLine>,
+    pub tests: Vec<TestResult>,
 }
 
 #[derive(Deserialize)]
@@ -84,6 +93,7 @@ struct Out {
     headers: Vec<Hdr>,
     url: String,
     logs: Vec<LogLine>,
+    tests: Vec<TestResult>,
 }
 
 fn throw<T>(ctx: &Ctx<'_>, msg: impl AsRef<str>) -> rquickjs::Result<T> {
@@ -204,6 +214,7 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
             response: state.response,
         },
         logs: o.logs,
+        tests: o.tests,
     })
 }
 

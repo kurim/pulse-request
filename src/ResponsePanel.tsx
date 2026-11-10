@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
 import { key, replies, selected, sending } from "./store";
 
-const TABS = ["Body", "Headers", "Cookies", "Console"] as const;
+const TABS = ["Body", "Headers", "Cookies", "Tests", "Console"] as const;
 const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 export default function ResponsePanel() {
@@ -35,7 +35,7 @@ export default function ResponsePanel() {
           <div class="flex gap-3 ml-4">
             <For each={TABS}>{(t) =>
               <button class="border-b-2" classList={{ "border-emerald-500 text-white": tab() === t, "border-transparent text-zinc-400": tab() !== t }}
-                onClick={() => setTab(t)}>{t}{t === "Console" && res()!.logs.length > 0 && ` (${res()!.logs.length})`}{t === "Cookies" && cookies().length > 0 && ` (${cookies().length})`}</button>}
+                onClick={() => setTab(t)}>{t}{t === "Console" && res()!.logs.length > 0 && ` (${res()!.logs.length})`}{t === "Tests" && res()!.tests.length > 0 && ` (${res()!.tests.filter((x) => x.passed).length}/${res()!.tests.length})`}{t === "Cookies" && cookies().length > 0 && ` (${cookies().length})`}</button>}
             </For>
           </div>
           <Show when={tab() === "Body"}>
@@ -63,6 +63,12 @@ export default function ResponsePanel() {
             <Match when={tab() === "Cookies"}>
               <ul class="p-3 text-xs space-y-1 font-mono">
                 <For each={cookies()} fallback={<li class="text-zinc-500">Keine Set-Cookie-Header.</li>}>{(c) => <li class="break-all">{c}</li>}</For>
+              </ul>
+            </Match>
+            <Match when={tab() === "Tests"}>
+              <ul class="p-3 text-xs space-y-1 font-mono">
+                <For each={res()!.tests} fallback={<li class="text-zinc-500">Keine Tests (pm.test im After-response-Script).</li>}>{(t) =>
+                  <li classList={{ "text-emerald-400": t.passed, "text-red-400": !t.passed }}>{t.passed ? "✓" : "✗"} {t.name}{t.error && <span class="text-zinc-400"> – {t.error}</span>}</li>}</For>
               </ul>
             </Match>
             <Match when={tab() === "Console"}>

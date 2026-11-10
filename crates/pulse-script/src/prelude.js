@@ -27,7 +27,45 @@ const __headers = {
   toObject: () => Object.fromEntries(__s.headers.map((h) => [h.key, h.value])),
 };
 
+const __tests = [];
+const __eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const __show = (v) => (typeof v === "string" ? JSON.stringify(v) : String(JSON.stringify(v)));
+// Chai-style subset: expect(x).to.equal / eql / include / have.property / have.length / be.above ... with .not
+function __expect(actual, neg = false) {
+  const check = (ok, what) => { if (ok === neg) throw new Error(`expected ${__show(actual)} ${neg ? "not " : ""}${what}`); };
+  const a = {
+    equal: (v) => check(actual === v, `to equal ${__show(v)}`),
+    eql: (v) => check(__eq(actual, v), `to deeply equal ${__show(v)}`),
+    include: (v) => check(typeof actual === "string" || Array.isArray(actual) ? actual.includes(v) : Object.entries(v).every(([k, x]) => __eq(actual?.[k], x)), `to include ${__show(v)}`),
+    property: (k, v) => check(actual != null && k in Object(actual) && (v === undefined || __eq(actual[k], v)), `to have property ${k}`),
+    length: (n) => check(actual?.length === n, `to have length ${n}`),
+    above: (n) => check(actual > n, `to be above ${n}`),
+    below: (n) => check(actual < n, `to be below ${n}`),
+    least: (n) => check(actual >= n, `to be at least ${n}`),
+    most: (n) => check(actual <= n, `to be at most ${n}`),
+    match: (re) => check(re.test(actual), `to match ${re}`),
+    a: (t) => check((Array.isArray(actual) ? "array" : actual === null ? "null" : typeof actual) === t, `to be a ${t}`),
+    oneOf: (l) => check(l.some((x) => __eq(x, actual)), `to be one of ${__show(l)}`),
+  };
+  for (const k of Object.keys(a)) { const f = a[k]; a[k] = (...x) => { f(...x); return a; }; } // chainable
+  a.an = a.a; a.equals = a.equal; a.eq = a.equal; a.deep = { equal: a.eql }; a.contain = a.include; a.lengthOf = a.length;
+  a.greaterThan = a.above; a.lessThan = a.below; a.includes = a.include;
+  for (const [n, f] of Object.entries({
+    ok: () => !!actual, true: () => actual === true, false: () => actual === false,
+    null: () => actual === null, undefined: () => actual === undefined, empty: () => !actual || !Object.keys(actual).length || actual.length === 0,
+  })) Object.defineProperty(a, n, { get: () => check(f(), `to be ${n}`) });
+  for (const w of ["to", "be", "been", "is", "that", "which", "and", "has", "have", "with", "at", "of", "same"])
+    Object.defineProperty(a, w, { get: () => a });
+  Object.defineProperty(a, "not", { get: () => __expect(actual, !neg) });
+  return a;
+}
+
 const pm = {
+  test: (name, fn) => {
+    try { fn(); __tests.push({ name: String(name), passed: true, error: "" }); }
+    catch (e) { __tests.push({ name: String(name), passed: false, error: String((e && e.message) || e) }); }
+  },
+  expect: (v) => __expect(v),
   environment: __vars(__s.environment),
   variables: __vars(__s.variables),
   request: {
@@ -54,6 +92,10 @@ if (__s.response) {
     headers: { get: (k) => (r.headers.find((h) => __lc(h[0]) === __lc(k)) || [])[1] },
     text: () => r.body,
     json: () => JSON.parse(r.body),
+    to: { have: {
+      status: (c) => __expect(typeof c === "number" ? r.status : r.status_text).to.equal(c),
+      header: (k) => __expect((r.headers.find((h) => __lc(h[0]) === __lc(k)) || [])[1]).to.not.be.undefined,
+    }, be: { get ok() { __expect(r.status).to.be.at.least(200); __expect(r.status).to.be.below(300); } } },
   };
 }
-const __state = () => JSON.stringify({ environment: __s.environment, variables: __s.variables, headers: __s.headers, url: __s.url, logs: __logs });
+const __state = () => JSON.stringify({ environment: __s.environment, variables: __s.variables, headers: __s.headers, url: __s.url, logs: __logs, tests: __tests });
