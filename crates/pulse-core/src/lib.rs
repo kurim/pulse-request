@@ -2,6 +2,7 @@
 
 pub mod http;
 pub mod model;
+pub mod oauth;
 pub mod openapi;
 pub mod postman;
 pub mod storage;
@@ -24,6 +25,8 @@ pub enum Error {
     OpenApi(String),
     #[error("invalid header: {0}")]
     Header(String),
+    #[error("oauth error: {0}")]
+    OAuth(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

@@ -125,11 +125,13 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
       <select value={type()} onChange={(e) => {
         const t = e.currentTarget.value as Auth["type"];
         set(t === "none" ? { type: "none" } : t === "inherit" ? { type: "inherit" } : t === "bearer" ? { type: "bearer", token: "" }
-          : t === "basic" ? { type: "basic", username: "", password: "" } : { type: "api_key", key: "", value: "", in_header: true });
+          : t === "basic" ? { type: "basic", username: "", password: "" }
+          : t === "oauth2" ? { type: "oauth2", grant: "client_credentials", token_url: "", client_id: "", client_secret: "", scope: "", username: "", password: "" }
+          : { type: "api_key", key: "", value: "", in_header: true });
       }}>
         <Show when={p.inherit}><option value="inherit">{p.inheritLabel ?? "Von Ordner/Collection erben"}</option></Show>
         <option value="none">Keine Authentifizierung</option><option value="bearer">Bearer Token</option>
-        <option value="basic">Basic Auth</option><option value="api_key">API Key</option>
+        <option value="basic">Basic Auth</option><option value="api_key">API Key</option><option value="oauth2">OAuth 2.0</option>
       </select>
       <Show when={auth().type === "bearer"}>
         <Field label="Token" value={(auth() as any).token} onInput={(token) => set({ type: "bearer", token })} />
@@ -145,7 +147,25 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
           <option value="h">Als Header</option><option value="q">Als Query-Parameter</option>
         </select>
       </Show>
-      <p class="text-xs text-zinc-500">OAuth 2.0 folgt später. Variablen wie {"{{token}}"} funktionieren in allen Feldern.</p>
+      <Show when={auth().type === "oauth2"}>{(() => {
+        const o = () => auth() as Extract<Auth, { type: "oauth2" }>;
+        const f = (k: keyof Extract<Auth, { type: "oauth2" }>) => (v: string) => set({ ...o(), [k]: v } as Auth);
+        return (<>
+          <select value={o().grant} onChange={(e) => set({ ...o(), grant: e.currentTarget.value as "client_credentials" | "password" })}>
+            <option value="client_credentials">Client Credentials</option><option value="password">Password</option>
+          </select>
+          <Field label="Token-URL" value={o().token_url} onInput={f("token_url")} />
+          <Field label="Client ID" value={o().client_id} onInput={f("client_id")} />
+          <Field label="Client Secret" type="password" value={o().client_secret} onInput={f("client_secret")} />
+          <Field label="Scope (optional)" value={o().scope} onInput={f("scope")} />
+          <Show when={o().grant === "password"}>
+            <Field label="Benutzer" value={o().username} onInput={f("username")} />
+            <Field label="Passwort" type="password" value={o().password} onInput={f("password")} />
+          </Show>
+          <p class="text-xs text-zinc-500">Der Token wird beim Senden geholt, im Speicher gehalten (nicht gespeichert) und als Bearer-Token mitgeschickt. Tipp: Secret als {"{{variable}}"} aus einer Umgebung (Typ Geheim) eintragen, sonst steht es im Klartext in der Collection. Authorization Code folgt.</p>
+        </>);
+      })()}</Show>
+      <p class="text-xs text-zinc-500">Variablen wie {"{{token}}"} funktionieren in allen Feldern.</p>
     </div>
   );
 }

@@ -14,6 +14,8 @@ use tokio::task::AbortHandle;
 
 struct App {
     client: Mutex<Client>,
+    /// OAuth2 access tokens, memory only.
+    tokens: pulse_core::oauth::TokenCache,
     dir: PathBuf,
     running: Mutex<HashMap<String, AbortHandle>>,
     /// Last saved collection, so single-request saves need no full tree from the UI.
@@ -197,6 +199,7 @@ async fn script(
 /// Collection/folder scripts, then the request's own: pre-request -> HTTP -> after-response.
 async fn flow(
     client: Client,
+    tokens: pulse_core::oauth::TokenCache,
     mut req: Request,
     env: Vec<KeyValue>,
     globals: Vec<KeyValue>,
@@ -245,6 +248,9 @@ async fn flow(
     all.extend(collection.clone());
     all.extend(environment.clone());
     all.extend(script_vars.clone());
+    req.auth = pulse_core::oauth::resolve(&client, &req.auth, &all, &tokens)
+        .await
+        .map_err(|e| e.to_string())?;
     let resp = pulse_core::execute(&client, &req, &all)
         .await
         .map_err(|e| e.to_string())?;
@@ -293,6 +299,7 @@ async fn send_request(
     secrets::read_files(&app.dir, &mut globals)?;
     let task = tauri::async_runtime::spawn(flow(
         app.client.lock().unwrap().clone(),
+        app.tokens.clone(),
         request,
         environment,
         globals,
@@ -324,6 +331,7 @@ pub fn run() {
                 .unwrap_or(app.path().app_data_dir()?.join("workspace"));
             app.manage(App {
                 client: Mutex::new(pulse_core::client()),
+                tokens: Default::default(),
                 dir,
                 running: Mutex::default(),
                 mirror: Mutex::default(),
@@ -383,6 +391,7 @@ mod tests {
         req.auth = pulse_core::Auth::Inherit;
         let out = flow(
             Client::new(),
+            Default::default(),
             req,
             vec![KeyValue::new("a", "from-env")],
             vec![KeyValue::new("g", "glob")],
