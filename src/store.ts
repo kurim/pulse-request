@@ -63,12 +63,29 @@ export const currentNode = () => {
 export const scopesFor = (p: Path): Scope[] =>
   Array.from({ length: p.length }, (_, n) => nodeAt(p.slice(0, n))?.scope).filter((s): s is Scope => !!s);
 
+/** Nearest collection/folder above (or at) `p` that is bound to an existing environment. */
+export const boundEnv = (p: Path | null): { owner: string; env: string } | undefined => {
+  for (let n = p?.length ?? -1; n >= 0; n--) {
+    const env = nodeAt(p!.slice(0, n))?.scope?.environment;
+    if (env && ws.environments.some((e) => e.name === env)) return { owner: key(p!.slice(0, n)) || "root", env };
+  }
+};
+
 export const activeEnv = () => ws.environments.find((e) => e.name === envName());
 export const knownVars = () => {
   const p = selected();
   const inherited = (p ? scopesFor(p) : []).flatMap((s) => s.variables);
   return new Set([...inherited, ...(activeEnv()?.variables ?? [])].filter((v) => v.enabled).map((v) => v.key));
 };
+
+/** Keeps collection/folder bindings valid when an environment is renamed. */
+export function renameEnvBinding(from: string, to: string) {
+  const walk = (node: { scope: Scope; items?: Item[] }) => {
+    if (node.scope?.environment === from) node.scope.environment = to;
+    node.items?.forEach((i) => i.kind === "folder" && walk(i));
+  };
+  setWs("collection", produce(walk));
+}
 
 export function updateScope(p: Path, fn: (s: Scope) => void) {
   setWs("collection", produce((c) => {
@@ -173,6 +190,16 @@ function autosave<T>(read: () => T, cmd: string, arg: string) {
   });
 }
 createRoot(() => {
+  // Switch to the bound environment when moving into another collection/folder binding;
+  // picking one by hand stays until the binding owner changes again.
+  let lastOwner: string | undefined;
+  createEffect(() => {
+    if (!loaded()) return;
+    const b = boundEnv(selected());
+    if (b?.owner === lastOwner) return;
+    lastOwner = b?.owner;
+    if (b) setEnvName(b.env);
+  });
   autosave(() => ws.collection, "save_collection", "collection");
   autosave(() => ws.environments, "save_environments", "environments");
 });
@@ -218,6 +245,8 @@ function applyEnvironment(env: Record<string, string>) {
   setWs("environments", produce((list) => {
     const e = list.find((x) => x.name === name);
     if (!e) return;
+    // from_environment only returns enabled rows, so an enabled row that is gone was unset by a script
+    e.variables = e.variables.filter((x) => !x.enabled || !x.key || x.key in env);
     for (const [k, v] of Object.entries(env)) {
       const row = e.variables.find((x) => x.key === k);
       if (!row) e.variables.push({ key: k, value: v, enabled: true });

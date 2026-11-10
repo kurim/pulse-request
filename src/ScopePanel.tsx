@@ -43,6 +43,14 @@ export default function ScopePanel(p: { path: Path }) {
                 <span>{foldersIn(items())} Ordner</span>
                 <Show when={!p.path.length}><span class="truncate">{ws.collection.name}</span></Show>
               </div>
+              <label class="flex items-center gap-2 text-sm text-zinc-300">
+                Standard-Environment
+                <select value={scope().environment ?? ""} onChange={(e) => upd((s) => (s.environment = e.currentTarget.value || undefined))}>
+                  <option value="">– keine –</option>
+                  <For each={ws.environments}>{(e) => <option value={e.name}>{e.name}</option>}</For>
+                </select>
+                <span class="text-xs text-zinc-500">wird beim Arbeiten in dieser Collection automatisch aktiv</span>
+              </label>
               <textarea class="w-full h-48 text-sm" placeholder="Beschreibung hinzufügen, damit andere die Collection verstehen …"
                 value={scope().description} onInput={(e) => upd((s) => (s.description = e.currentTarget.value))} />
             </div>

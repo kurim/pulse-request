@@ -89,6 +89,7 @@ fn scope(v: &Value) -> Scope {
         pre_script: script(&v["event"], "prerequest"),
         post_script: script(&v["event"], "test"),
         variables: rows(&v["variable"]),
+        environment: None,
     }
 }
 
