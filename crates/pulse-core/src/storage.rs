@@ -56,7 +56,7 @@ fn unique(taken: &mut Vec<String>, base: String) -> String {
 fn write_json<T: Serialize>(path: &Path, v: &T) -> Result<()> {
     let mut s = serde_json::to_string_pretty(v)?;
     s.push('\n');
-    if fs::read(path).map_or(false, |old| old == s.as_bytes()) {
+    if fs::read(path).is_ok_and(|old| old == s.as_bytes()) {
         return Ok(());
     }
     fs::write(path, s)?;
