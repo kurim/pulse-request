@@ -125,6 +125,12 @@ fn rsa_sign(pem: &str, data: &str) -> Result<String, String> {
     // Keys pasted/saved by Windows tools may carry NUL padding or a BOM.
     let pem = pem.replace('\0', "");
     let pem = pem.trim_start_matches('\u{feff}').trim();
+    if !pem.starts_with("-----BEGIN") {
+        let head: String = pem.chars().take(20).collect();
+        return Err(format!(
+            "key is not PEM text (starts with '{head}'); a file variable must have type \"file\" and be enabled"
+        ));
+    }
     let key = RsaPrivateKey::from_pkcs8_pem(pem)
         .or_else(|_| RsaPrivateKey::from_pkcs1_pem(pem))
         .map_err(|e| format!("invalid RSA private key (PKCS#8 or PKCS#1 PEM expected): {e}"))?;
