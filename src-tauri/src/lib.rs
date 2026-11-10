@@ -70,14 +70,11 @@ fn sample() -> (Collection, Vec<Environment>) {
 fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
     let dir = &app.dir;
     let (collection, environments) = match storage::load_collection(dir) {
-        Ok(c) => (
-            c,
-            {
-                let mut e = storage::load_environments(dir).map_err(|e| e.to_string())?;
-                secrets::fill(dir, &mut e);
-                e
-            },
-        ),
+        Ok(c) => (c, {
+            let mut e = storage::load_environments(dir).map_err(|e| e.to_string())?;
+            secrets::fill(dir, &mut e);
+            e
+        }),
         Err(_) if !dir.join("collection.json").exists() => {
             let (c, e) = sample();
             storage::save_collection(dir, &c).map_err(|e| e.to_string())?;
