@@ -137,6 +137,40 @@ export function removeItem(p: Path) {
   setSelected((sel && remap(sel)) ?? rest[rest.length - 1] ?? null);
 }
 
+export type DropPos = "before" | "after" | "into";
+export const [dragging, setDragging] = createSignal<Path | null>(null);
+export const [dropTarget, setDropTarget] = createSignal<{ path: Path; pos: DropPos } | null>(null);
+
+const isPrefix = (a: Path, b: Path) => a.length <= b.length && a.every((x, i) => x === b[i]);
+
+/** Moves the item at `from` next to (or into) the item at `target`; open tabs follow the moved items. */
+export function moveItem(from: Path, target: Path | null, pos: DropPos) {
+  const parent = !target ? [] : pos === "into" ? target : target.slice(0, -1);
+  if (isPrefix(from, parent)) return; // not into itself or its own subtree
+  const apply = (root: any[], child: (n: any) => any[]) => {
+    const down = (p: Path) => p.reduce((l, i) => child(l[i]), root);
+    const src = down(from.slice(0, -1));
+    const dst = down(parent);
+    const at = from[from.length - 1];
+    let idx = !target || pos === "into" ? dst.length : target[target.length - 1] + (pos === "after" ? 1 : 0);
+    if (src === dst && at < idx) idx--;
+    if (src === dst && at === idx) return false;
+    dst.splice(idx, 0, ...src.splice(at, 1));
+    return true;
+  };
+  // A shadow tree of old paths is moved the same way and tells where every open tab ends up.
+  const shadow = (items: Item[], base: Path): any[] => items.map((it, i) => ({ k: key([...base, i]), c: it.kind === "folder" ? shadow(it.items, [...base, i]) : [] }));
+  const sh = shadow(ws.collection.items, []);
+  if (!apply(sh, (n) => n.c)) return;
+  const where = new Map<string, Path>();
+  const index = (l: any[], base: Path) => l.forEach((n, i) => (where.set(n.k, [...base, i]), index(n.c, [...base, i])));
+  index(sh, []);
+  editTree((root) => apply(root, (n) => n.items));
+  const sel = selected();
+  setTabs(tabs().map((t) => where.get(key(t)) ?? t));
+  if (sel) setSelected(where.get(key(sel)) ?? sel);
+}
+
 export function renameItem(p: Path, name: string) {
   if (!p.length) return setWs("collection", "name", name);
   setWs("collection", "items", produce((root) => {
