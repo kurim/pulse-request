@@ -122,6 +122,9 @@ fn random(ctx: &Ctx<'_>, n: usize) -> rquickjs::Result<Vec<u8>> {
 
 fn rsa_sign(pem: &str, data: &str) -> Result<String, String> {
     use base64::Engine;
+    // Keys pasted/saved by Windows tools may carry NUL padding or a BOM.
+    let pem = pem.replace('\0', "");
+    let pem = pem.trim_start_matches('\u{feff}').trim();
     let key = RsaPrivateKey::from_pkcs8_pem(pem)
         .or_else(|_| RsaPrivateKey::from_pkcs1_pem(pem))
         .map_err(|e| format!("invalid RSA private key (PKCS#8 or PKCS#1 PEM expected): {e}"))?;

@@ -14,7 +14,7 @@ const parseQuery = (q: string, old: KeyValue[]): KeyValue[] => {
   });
   return [...rows, ...old.filter((r) => !r.enabled)];
 };
-const TABS = ["Params", "Auth", "Headers", "Body", "Pre-request Script", "Tests", "Docs"] as const;
+const TABS = ["Params", "Auth", "Headers", "Body", "Pre-request Script", "Tests", "Docs", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function RequestPanel() {
@@ -84,6 +84,12 @@ export default function RequestPanel() {
           <Match when={tab() === "Docs"}>
             <textarea class="w-full h-full resize-none p-3" placeholder="Beschreibung / Notizen zu diesem Request"
               value={req().description ?? ""} onInput={(e) => updateRequest((r) => (r.description = e.currentTarget.value))} />
+          </Match>
+          <Match when={tab() === "Settings"}>
+            <label class="flex items-center gap-2 p-3 text-sm">Timeout (Sekunden, 0 = keins)
+              <input type="number" min="0" class="w-24" placeholder="60" value={req().timeout_secs ?? ""}
+                onInput={(e) => updateRequest((r) => { const v = e.currentTarget.value; r.timeout_secs = v === "" ? undefined : Math.max(0, Math.floor(+v)); })} />
+            </label>
           </Match>
           <Match when={tab() === "Tests"}>
             <Script value={req().post_script} onChange={(v) => updateRequest((r) => (r.post_script = v))}

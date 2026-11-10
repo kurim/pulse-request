@@ -88,6 +88,32 @@ pub fn fill(dir: &Path, envs: &mut [Environment]) {
     }
 }
 
+/// Text of a file as UTF-8, UTF-8 with BOM or UTF-16 (what PowerShell's `>` writes, with or
+/// without BOM); a UTF-16 PEM would otherwise fail with "NUL byte".
+fn decode_text(b: &[u8]) -> Result<String, String> {
+    let utf16 = |le: bool, b: &[u8]| {
+        let u: Vec<u16> = b
+            .chunks_exact(2)
+            .map(|c| {
+                if le {
+                    u16::from_le_bytes([c[0], c[1]])
+                } else {
+                    u16::from_be_bytes([c[0], c[1]])
+                }
+            })
+            .collect();
+        String::from_utf16(&u).map_err(|e| e.to_string())
+    };
+    match b {
+        [0xFF, 0xFE, r @ ..] => utf16(true, r),
+        [0xFE, 0xFF, r @ ..] => utf16(false, r),
+        [0xEF, 0xBB, 0xBF, r @ ..] => String::from_utf8(r.to_vec()).map_err(|e| e.to_string()),
+        [a, 0, ..] if *a != 0 => utf16(true, b),
+        [0, a, ..] if *a != 0 => utf16(false, b),
+        _ => String::from_utf8(b.to_vec()).map_err(|e| e.to_string()),
+    }
+}
+
 /// Replaces the path of every enabled file variable with the file's content (relative paths
 /// are relative to the workspace folder).
 pub fn read_files(dir: &Path, vars: &mut [KeyValue]) -> Result<(), String> {
@@ -95,12 +121,15 @@ pub fn read_files(dir: &Path, vars: &mut [KeyValue]) -> Result<(), String> {
         .iter_mut()
         .filter(|v| v.enabled && v.kind == VarKind::File)
     {
-        v.value = std::fs::read_to_string(dir.join(&v.value)).map_err(|e| {
-            format!(
-                "Variable „{}“: Datei „{}“ nicht lesbar: {e}",
-                v.key, v.value
-            )
-        })?;
+        v.value = std::fs::read(dir.join(&v.value))
+            .map_err(|e| e.to_string())
+            .and_then(|b| decode_text(&b))
+            .map_err(|e| {
+                format!(
+                    "Variable „{}“: Datei „{}“ nicht lesbar: {e}",
+                    v.key, v.value
+                )
+            })?;
     }
     Ok(())
 }
@@ -138,6 +167,21 @@ mod tests {
         let mut vars = vec![f.clone()];
         read_files(&d, &mut vars).unwrap();
         assert_eq!(vars[0].value, "-----BEGIN-----");
+        let u16: Vec<u8> = "-----BEGIN-----"
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        for (name, bytes) in [
+            ("bom.pem", [&[0xFF, 0xFE][..], &u16].concat()),
+            ("nobom.pem", u16),
+        ] {
+            std::fs::write(d.join(name), bytes).unwrap();
+            let mut g = f.clone();
+            g.value = name.into();
+            let mut vars = vec![g];
+            read_files(&d, &mut vars).unwrap();
+            assert_eq!(vars[0].value, "-----BEGIN-----", "{name}");
+        }
         f.value = "missing.pem".into();
         assert!(read_files(&d, &mut [f]).unwrap_err().contains("pem"));
     }

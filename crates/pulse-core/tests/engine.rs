@@ -186,3 +186,18 @@ fn inherits_nearest_auth_scripts_and_vars() {
     inherit_from(&mut none, &[]);
     assert_eq!(none.auth, Auth::None);
 }
+
+#[tokio::test]
+async fn per_request_timeout_applies() {
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/", l.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _held = l.accept().await; // accept, never answer
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+    });
+    let mut req = Request::new("t", Method::Get, url);
+    req.timeout_secs = Some(1);
+    assert!(execute(&Client::new(), &req, &HashMap::new())
+        .await
+        .is_err());
+}

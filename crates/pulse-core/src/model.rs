@@ -177,6 +177,9 @@ pub struct Request {
     /// Free-text documentation (imported from OpenAPI / Postman).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Request timeout in seconds; `None` = 60 s default, `0` = no timeout.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_secs: Option<u64>,
 }
 
 impl Request {
@@ -192,6 +195,7 @@ impl Request {
             pre_script: String::new(),
             post_script: String::new(),
             description: String::new(),
+            timeout_secs: None,
         }
     }
 }

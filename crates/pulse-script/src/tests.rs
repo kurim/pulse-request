@@ -92,7 +92,11 @@ fn rsa_sign_verifies() {
     let key = RsaPrivateKey::new(&mut rand::thread_rng(), 1024).unwrap();
     let pem = key.to_pkcs8_pem(Default::default()).unwrap().to_string();
     let mut s = state();
-    s.environment.insert("PRIVATE_KEY".into(), pem);
+    // NUL padding and a BOM (Windows file leftovers) must not break the key
+    s.environment.insert(
+        "PRIVATE_KEY".into(),
+        format!("\u{feff}{}\0\0\n", pem.replace("\n", "\0\n")),
+    );
     let o = run(
         r#"const sig = pm.crypto.rsaSignSha256(pm.environment.get("PRIVATE_KEY"), "payload");
            pm.request.headers.set("X-Signature", sig);"#,
