@@ -15,6 +15,8 @@ struct App {
     client: Client,
     dir: PathBuf,
     running: Mutex<HashMap<String, AbortHandle>>,
+    /// Last saved collection, so single-request saves need no full tree from the UI.
+    mirror: Mutex<Option<Collection>>,
 }
 
 #[derive(Serialize)]
@@ -79,6 +81,7 @@ fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
         }
         Err(e) => return Err(e.to_string()),
     };
+    *app.mirror.lock().unwrap() = Some(collection.clone());
     Ok(Workspace {
         path: dir.display().to_string(),
         collection,
@@ -120,7 +123,30 @@ fn export_openapi(
 
 #[tauri::command]
 fn save_collection(app: State<'_, App>, collection: Collection) -> Result<(), String> {
-    storage::save_collection(&app.dir, &collection).map_err(|e| e.to_string())
+    let mut mirror = app.mirror.lock().unwrap();
+    storage::save_collection(&app.dir, &collection).map_err(|e| e.to_string())?;
+    *mirror = Some(collection);
+    Ok(())
+}
+
+/// Saves one edited request; only its file (and a rename) is touched on disk.
+#[tauri::command]
+fn save_request(app: State<'_, App>, path: Vec<usize>, request: Request) -> Result<(), String> {
+    let mut guard = app.mirror.lock().unwrap();
+    let c = guard.as_mut().ok_or("workspace not loaded")?;
+    let mut items = &mut c.items;
+    for (n, i) in path.iter().enumerate() {
+        let last = n + 1 == path.len();
+        match items.get_mut(*i) {
+            Some(Item::Request(r)) if last => {
+                *r = request;
+                return storage::save_collection(&app.dir, c).map_err(|e| e.to_string());
+            }
+            Some(Item::Folder { items: sub, .. }) if !last => items = sub,
+            _ => break,
+        }
+    }
+    Err("request path out of date".into())
 }
 
 #[tauri::command]
@@ -232,12 +258,14 @@ pub fn run() {
                 client: Client::new(),
                 dir,
                 running: Mutex::default(),
+                mirror: Mutex::default(),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             load_workspace,
             save_collection,
+            save_request,
             save_environments,
             import_spec,
             export_openapi,

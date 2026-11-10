@@ -1,13 +1,39 @@
 import { createSignal, For, Show } from "solid-js";
-import { addItem, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, newRequest, openTab, removeItem, renameItem, selected, setEditingEnvs, setEnvName, ws, type Path } from "./store";
+import { addItem, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
 import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
 const eq = (a: Path | null, b: Path) => !!a && key(a) === key(b);
+
+/** HTML5 drag & drop for a tree row: top/bottom quarter = before/after, middle of a folder = into. */
+function dnd(path: Path, folder: boolean) {
+  const pos = (e: DragEvent): DropPos => {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    return folder ? (y < 0.25 ? "before" : y > 0.75 ? "after" : "into") : y < 0.5 ? "before" : "after";
+  };
+  return {
+    draggable: true,
+    onDragStart: (e: DragEvent) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", key(path)); setDragging(path); },
+    onDragEnd: () => { setDragging(null); setDropTarget(null); },
+    onDragOver: (e: DragEvent) => { if (!dragging()) return; e.preventDefault(); e.stopPropagation(); setDropTarget({ path, pos: pos(e) }); },
+    onDrop: (e: DragEvent) => {
+      e.preventDefault(); e.stopPropagation();
+      const from = dragging();
+      if (from) moveItem(from, path, pos(e));
+      setDragging(null); setDropTarget(null);
+    },
+  };
+}
 
 function Node(p: { item: Item; path: Path; depth: number }) {
   const [open, setOpen] = createSignal(true);
   const [renaming, setRenaming] = createSignal(false);
   const row = "group flex items-center gap-1 pr-1 py-0.5 cursor-pointer hover:bg-zinc-800 rounded";
+  const mark = () => {
+    const t = dropTarget();
+    return t && eq(t.path, p.path) ? t.pos : null;
+  };
+  const dropCls = () => ({ "border-t-2 border-t-blue-500": mark() === "before", "border-b-2 border-b-blue-500": mark() === "after", "bg-blue-900/40": mark() === "into", "opacity-40": !!dragging() && eq(dragging(), p.path) });
   const pad = { "padding-left": `${p.depth * 12 + 6}px` };
   const name = () => (
     <Show when={renaming()} fallback={<span class="truncate flex-1" onDblClick={() => setRenaming(true)}>{p.item.name}</span>}>
@@ -19,13 +45,13 @@ function Node(p: { item: Item; path: Path; depth: number }) {
   const btn = "opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-white px-0.5";
   return (
     <Show when={p.item.kind === "folder" ? (p.item as Extract<Item, { kind: "folder" }>) : undefined} fallback={
-      <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path) }} style={pad} onClick={() => openTab(p.path)}>
+      <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, false)} onClick={() => openTab(p.path)}>
         <span class={`w-10 text-[10px] font-bold ${METHOD_COLOR[(p.item as any).method as keyof typeof METHOD_COLOR]}`}>{(p.item as any).method}</span>
         {name()}
         <button class={btn} title="Löschen" onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}>×</button>
       </div>}>
       {(f) => (<>
-        <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path) }} style={pad} onClick={() => { setOpen(true); openTab(p.path); }}>
+        <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, true)} onClick={() => { setOpen(true); openTab(p.path); }}>
           <span class="w-4 text-zinc-500 hover:text-white" onClick={(e) => { e.stopPropagation(); setOpen(!open()); }}>{open() ? "▾" : "▸"}</span>{name()}
           <button class={btn} title="Request hinzufügen" onClick={(e) => { e.stopPropagation(); setOpen(true); addItem(p.path, newRequest()); }}>+</button>
           <button class={btn} title="Löschen" onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}>×</button>
@@ -72,7 +98,8 @@ export default function Sidebar() {
       </div>
       <div class="mx-1 px-2 py-0.5 mb-1 font-semibold truncate cursor-pointer hover:bg-zinc-800 rounded" classList={{ "bg-zinc-800": eq(selected(), []) }}
         title="Collection-Übersicht" onClick={() => openTab([])}>{ws.collection.name}</div>
-      <div class="flex-1 overflow-auto px-1">
+      <div class="flex-1 overflow-auto px-1" onDragOver={(e) => dragging() && e.preventDefault()}
+        onDrop={(e) => { e.preventDefault(); const f = dragging(); if (f) moveItem(f, null, "into"); setDragging(null); setDropTarget(null); }}>
         <For each={ws.collection.items}>{(it, i) => <Node item={it} path={[i()]} depth={0} />}</For>
       </div>
       <div class="border-t border-zinc-800">

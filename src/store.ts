@@ -154,6 +154,40 @@ export function removeItem(p: Path) {
   setSelected((sel && remap(sel)) ?? rest[rest.length - 1] ?? null);
 }
 
+export type DropPos = "before" | "after" | "into";
+export const [dragging, setDragging] = createSignal<Path | null>(null);
+export const [dropTarget, setDropTarget] = createSignal<{ path: Path; pos: DropPos } | null>(null);
+
+const isPrefix = (a: Path, b: Path) => a.length <= b.length && a.every((x, i) => x === b[i]);
+
+/** Moves the item at `from` next to (or into) the item at `target`; open tabs follow the moved items. */
+export function moveItem(from: Path, target: Path | null, pos: DropPos) {
+  const parent = !target ? [] : pos === "into" ? target : target.slice(0, -1);
+  if (isPrefix(from, parent)) return; // not into itself or its own subtree
+  const apply = (root: any[], child: (n: any) => any[]) => {
+    const down = (p: Path) => p.reduce((l, i) => child(l[i]), root);
+    const src = down(from.slice(0, -1));
+    const dst = down(parent);
+    const at = from[from.length - 1];
+    let idx = !target || pos === "into" ? dst.length : target[target.length - 1] + (pos === "after" ? 1 : 0);
+    if (src === dst && at < idx) idx--;
+    if (src === dst && at === idx) return false;
+    dst.splice(idx, 0, ...src.splice(at, 1));
+    return true;
+  };
+  // A shadow tree of old paths is moved the same way and tells where every open tab ends up.
+  const shadow = (items: Item[], base: Path): any[] => items.map((it, i) => ({ k: key([...base, i]), c: it.kind === "folder" ? shadow(it.items, [...base, i]) : [] }));
+  const sh = shadow(ws.collection.items, []);
+  if (!apply(sh, (n) => n.c)) return;
+  const where = new Map<string, Path>();
+  const index = (l: any[], base: Path) => l.forEach((n, i) => (where.set(n.k, [...base, i]), index(n.c, [...base, i])));
+  index(sh, []);
+  editTree((root) => apply(root, (n) => n.items));
+  const sel = selected();
+  setTabs(tabs().map((t) => where.get(key(t)) ?? t));
+  if (sel) setSelected(where.get(key(sel)) ?? sel);
+}
+
 export function renameItem(p: Path, name: string) {
   if (!p.length) return setWs("collection", "name", name);
   setWs("collection", "items", produce((root) => {
@@ -186,7 +220,59 @@ function autosave<T>(read: () => T, cmd: string, arg: string) {
     const v = JSON.stringify(read());
     if (first) { first = false; return; } // skip the load itself
     clearTimeout(timer);
-    timer = setTimeout(() => invoke(cmd, { [arg]: JSON.parse(v) }).catch((e) => setLoadError(String(e))), 400);
+    timer = setTimeout(() => invoke(cmd, { [arg]: JSON.parse(v) }).catch((e) => setLoadError(String(e))), 800);
+  });
+}
+/** Flattens the tree: request paths -> JSON, folders contribute only their structure. */
+function snapshot(items: Item[], prefix: number[] = [], out = new Map<string, string>()) {
+  items.forEach((it, i) => {
+    const p = [...prefix, i];
+    if (it.kind === "folder") {
+      out.set(key(p), "F" + JSON.stringify({ ...it, items: it.items.length }));
+      snapshot(it.items, p, out);
+    } else out.set(key(p), "R" + JSON.stringify(it));
+  });
+  return out;
+}
+
+/** Collection saves: edits that only touch request contents go to disk one request at a time. */
+function autosaveCollection() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let prev: Map<string, string> | undefined;
+  let prevMeta = "";
+  let dirty = new Set<string>();
+  let full = false;
+  createEffect(() => {
+    if (!loaded()) return;
+    const c = ws.collection;
+    const meta = JSON.stringify({ name: c.name, scope: c.scope });
+    const snap = snapshot(c.items);
+    const old = prev;
+    const oldMeta = prevMeta;
+    prev = snap;
+    prevMeta = meta;
+    if (!old) return; // the load itself
+    const sameShape = old.size === snap.size && [...snap.keys()].every((k) => old.has(k));
+    for (const [k, v] of snap) {
+      if (old.get(k) === v) continue;
+      if (sameShape && v[0] === "R" && old.get(k)?.[0] === "R") dirty.add(k);
+      else full = true;
+    }
+    if (!sameShape || meta !== oldMeta) full = true;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const keys = [...dirty];
+      const all = full;
+      dirty = new Set();
+      full = false;
+      const run = all
+        ? invoke("save_collection", { collection: unwrap(ws.collection) })
+        : Promise.all(keys.map((k) => {
+            const path = k.split(".").map(Number);
+            return invoke("save_request", { path, request: unwrap(itemAt(path)) });
+          }));
+      run.catch((e) => setLoadError(String(e)));
+    }, 800);
   });
 }
 createRoot(() => {
@@ -200,7 +286,7 @@ createRoot(() => {
     lastOwner = b?.owner;
     if (b) setEnvName(b.env);
   });
-  autosave(() => ws.collection, "save_collection", "collection");
+  autosaveCollection();
   autosave(() => ws.environments, "save_environments", "environments");
 });
 

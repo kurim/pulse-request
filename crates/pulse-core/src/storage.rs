@@ -52,9 +52,13 @@ fn unique(taken: &mut Vec<String>, base: String) -> String {
     candidate
 }
 
+/// Skips the write when the file already holds the same bytes, so unchanged items stay untouched.
 fn write_json<T: Serialize>(path: &Path, v: &T) -> Result<()> {
     let mut s = serde_json::to_string_pretty(v)?;
     s.push('\n');
+    if fs::read(path).is_ok_and(|old| old == s.as_bytes()) {
+        return Ok(());
+    }
     fs::write(path, s)?;
     Ok(())
 }
@@ -76,25 +80,18 @@ pub fn save_collection(dir: &Path, c: &Collection) -> Result<()> {
 }
 
 fn write_items(dir: &Path, items: &[Item]) -> Result<()> {
-    // Remove stale files from a previous save so renames/deletes are reflected.
-    for entry in fs::read_dir(dir)? {
-        let p = entry?.path();
-        let name = p.file_name().unwrap().to_string_lossy().into_owned();
-        if p.is_dir() && name != ENV_DIR && p.join("folder.json").exists() {
-            fs::remove_dir_all(&p)?;
-        } else if name.ends_with(REQ_EXT) {
-            fs::remove_file(&p)?;
-        }
-    }
     let mut taken = vec![ENV_DIR.to_string()];
+    let mut keep = std::collections::HashSet::new();
     for item in items {
         match item {
             Item::Request(r) => {
-                let base = unique(&mut taken, slug(&r.name));
-                write_json(&dir.join(format!("{base}{REQ_EXT}")), r)?;
+                let file = format!("{}{REQ_EXT}", unique(&mut taken, slug(&r.name)));
+                write_json(&dir.join(&file), r)?;
+                keep.insert(file);
             }
             Item::Folder { name, items, scope } => {
-                let sub = dir.join(unique(&mut taken, slug(name)));
+                let base = unique(&mut taken, slug(name));
+                let sub = dir.join(&base);
                 fs::create_dir_all(&sub)?;
                 write_json(
                     &sub.join("folder.json"),
@@ -104,7 +101,21 @@ fn write_items(dir: &Path, items: &[Item]) -> Result<()> {
                     },
                 )?;
                 write_items(&sub, items)?;
+                keep.insert(base);
             }
+        }
+    }
+    // Remove only what is no longer part of the tree (renames/deletes).
+    for entry in fs::read_dir(dir)? {
+        let p = entry?.path();
+        let name = p.file_name().unwrap().to_string_lossy().into_owned();
+        if keep.contains(&name) {
+            continue;
+        }
+        if p.is_dir() && name != ENV_DIR && p.join("folder.json").exists() {
+            fs::remove_dir_all(&p)?;
+        } else if name.ends_with(REQ_EXT) {
+            fs::remove_file(&p)?;
         }
     }
     Ok(())
@@ -185,4 +196,28 @@ pub fn load_environments(dir: &Path) -> Result<Vec<Environment>> {
         .filter(|p| p.extension().is_some_and(|e| e == "json"))
         .map(|p| read_json(p))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resave_keeps_unchanged_files_and_drops_stale_ones() {
+        let d = tempfile::tempdir().unwrap();
+        let req = |n: &str| Item::Request(Request::new(n, Method::Get, "http://x"));
+        let mut c = Collection {
+            name: "c".into(),
+            items: vec![req("a"), req("b")],
+            scope: Scope::default(),
+        };
+        save_collection(d.path(), &c).unwrap();
+        let a = d.path().join("a.request.json");
+        let before = fs::metadata(&a).unwrap().modified().unwrap();
+        c.items[1] = req("renamed");
+        save_collection(d.path(), &c).unwrap();
+        assert_eq!(fs::metadata(&a).unwrap().modified().unwrap(), before);
+        assert!(!d.path().join("b.request.json").exists());
+        assert_eq!(load_collection(d.path()).unwrap(), c);
+    }
 }
