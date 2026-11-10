@@ -169,7 +169,7 @@ function autosave<T>(read: () => T, cmd: string, arg: string) {
     const v = JSON.stringify(read());
     if (first) { first = false; return; } // skip the load itself
     clearTimeout(timer);
-    timer = setTimeout(() => invoke(cmd, { [arg]: JSON.parse(v) }).catch((e) => setLoadError(String(e))), 400);
+    timer = setTimeout(() => invoke(cmd, { [arg]: JSON.parse(v) }).catch((e) => setLoadError(String(e))), 800);
   });
 }
 createRoot(() => {
