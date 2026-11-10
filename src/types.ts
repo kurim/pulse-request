@@ -16,6 +16,7 @@ export type Body =
 
 export type Auth =
   | { type: "none" }
+  | { type: "inherit" }
   | { type: "bearer"; token: string }
   | { type: "basic"; username: string; password: string }
   | { type: "api_key"; key: string; value: string; in_header: boolean };
@@ -25,10 +26,13 @@ export interface Request {
   params: KeyValue[]; headers: KeyValue[]; body: Body; auth: Auth;
   pre_script: string; post_script: string; description?: string;
 }
+/** What a collection or folder passes down to everything below it. */
+export interface Scope { description: string; auth: Auth; pre_script: string; post_script: string; variables: KeyValue[] }
+export const emptyScope = (): Scope => ({ description: "", auth: { type: "inherit" }, pre_script: "", post_script: "", variables: [] });
 export type Item =
-  | { kind: "folder"; name: string; items: Item[] }
+  | { kind: "folder"; name: string; items: Item[]; scope: Scope }
   | ({ kind: "request" } & Request);
-export interface Collection { name: string; items: Item[] }
+export interface Collection { name: string; items: Item[]; scope: Scope }
 export interface Environment { name: string; variables: KeyValue[] }
 export interface Workspace { path: string; collection: Collection; environments: Environment[] }
 
@@ -45,5 +49,5 @@ export const METHOD_COLOR: Record<Method, string> = {
 
 export const newRequest = (name = "Neuer Request"): Item => ({
   kind: "request", name, method: "GET", url: "", params: [], headers: [],
-  body: { type: "none" }, auth: { type: "none" }, pre_script: "", post_script: "",
+  body: { type: "none" }, auth: { type: "inherit" }, pre_script: "", post_script: "",
 });

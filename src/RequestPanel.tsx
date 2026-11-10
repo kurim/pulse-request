@@ -72,29 +72,33 @@ export default function RequestPanel() {
   );
 }
 
-const Script = (p: { value: string; onChange: (v: string) => void; hint: string }) => (
+export const Script = (p: { value: string; onChange: (v: string) => void; hint: string }) => (
   <div class="flex flex-col h-full">
     <div class="px-3 py-1 text-xs text-zinc-500">{p.hint}</div>
     <div class="flex-1 min-h-0"><CodeEditor lang="js" value={p.value} onChange={p.onChange} /></div>
   </div>
 );
 
-const Field = (p: { label: string; value: string; onInput: (v: string) => void; type?: string }) => (
+export const Field = (p: { label: string; value: string; onInput: (v: string) => void; type?: string }) => (
   <label class="flex items-center gap-3"><span class="w-24 text-zinc-400">{p.label}</span>
     <input class="flex-1" type={p.type} value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} /></label>
 );
 
-function AuthTab() {
-  const auth = () => currentRequest()!.auth;
-  const set = (a: Auth) => updateRequest((r) => (r.auth = a));
+const AuthTab = () => <AuthEditor auth={currentRequest()!.auth} set={(a) => updateRequest((r) => (r.auth = a))} inherit />;
+
+/** Auth form shared by requests, folders and the collection. `inherit`: offer "from parent". */
+export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: boolean; inheritLabel?: string }) {
+  const auth = () => p.auth;
+  const set = p.set;
   const type = () => auth().type;
   return (
     <div class="p-3 space-y-3 max-w-xl">
       <select value={type()} onChange={(e) => {
         const t = e.currentTarget.value as Auth["type"];
-        set(t === "none" ? { type: "none" } : t === "bearer" ? { type: "bearer", token: "" }
+        set(t === "none" ? { type: "none" } : t === "inherit" ? { type: "inherit" } : t === "bearer" ? { type: "bearer", token: "" }
           : t === "basic" ? { type: "basic", username: "", password: "" } : { type: "api_key", key: "", value: "", in_header: true });
       }}>
+        <Show when={p.inherit}><option value="inherit">{p.inheritLabel ?? "Von Ordner/Collection erben"}</option></Show>
         <option value="none">Keine Authentifizierung</option><option value="bearer">Bearer Token</option>
         <option value="basic">Basic Auth</option><option value="api_key">API Key</option>
       </select>

@@ -6,7 +6,7 @@ use serde_json::Value;
 
 pub struct Imported {
     pub collection: Collection,
-    /// Collection variables (`None` when the collection has none).
+    /// Always `None` since collection variables moved into the collection scope.
     pub environment: Option<Environment>,
 }
 
@@ -75,7 +75,20 @@ fn auth(a: &Value) -> Auth {
             value: get("apikey", "value"),
             in_header: get("apikey", "in") != "query",
         },
-        _ => Auth::None,
+        // `noauth` is explicit; a missing `auth` means "inherit"
+        Some("noauth") => Auth::None,
+        _ => Auth::Inherit,
+    }
+}
+
+/// Description, auth, scripts and variables of a collection or folder.
+fn scope(v: &Value) -> Scope {
+    Scope {
+        description: desc(&v["description"]),
+        auth: auth(&v["auth"]),
+        pre_script: script(&v["event"], "prerequest"),
+        post_script: script(&v["event"], "test"),
+        variables: rows(&v["variable"]),
     }
 }
 
@@ -170,6 +183,7 @@ fn items(list: &Value) -> Vec<Item> {
                 Item::Folder {
                     name: s(&i["name"]),
                     items: items(&i["item"]),
+                    scope: scope(i),
                 }
             } else {
                 Item::Request(request(i))
@@ -188,15 +202,13 @@ pub fn import(text: &str) -> Result<Imported> {
         return Err(Error::OpenApi("not a Postman collection".into()));
     }
     let name = s(&v["info"]["name"]);
-    let vars = rows(&v["variable"]);
     Ok(Imported {
-        environment: (!vars.is_empty()).then(|| Environment {
-            name: name.clone(),
-            variables: vars,
-        }),
+        // collection variables live in the collection's scope now
+        environment: None,
         collection: Collection {
             name,
             items: items(&v["item"]),
+            scope: scope(&v),
         },
     })
 }
@@ -219,7 +231,8 @@ mod tests {
               {"name":"Ping","request":"https://x.io/ping"}]}"#,
         )
         .unwrap();
-        assert_eq!(i.environment.unwrap().variables[0].key, "baseUrl");
+        assert!(i.environment.is_none());
+        assert_eq!(i.collection.scope.variables[0].key, "baseUrl");
         let Item::Folder { items, .. } = &i.collection.items[0] else {
             panic!()
         };
@@ -234,5 +247,6 @@ mod tests {
             panic!()
         };
         assert_eq!(p.url, "https://x.io/ping");
+        assert_eq!(p.auth, Auth::Inherit);
     }
 }
