@@ -1,5 +1,23 @@
 @import "tailwindcss";
 
+/* Purple palette: remap the neutral (zinc) and accent (emerald) scales app-wide. */
+@theme {
+  --color-zinc-50: #faf7fb;
+  --color-zinc-100: #f3eef5;
+  --color-zinc-200: #e8ddeb;
+  --color-zinc-300: #cdbdd3;
+  --color-zinc-400: #b09bb8;
+  --color-zinc-500: #9a86a6;
+  --color-zinc-600: #796487;
+  --color-zinc-700: #51405f;
+  --color-zinc-800: #302538;
+  --color-zinc-900: #17121f;
+  --color-zinc-950: #0f0b15;
+  --color-emerald-400: #b09bb8;
+  --color-emerald-500: #9a86a6;
+  --color-emerald-600: #796487;
+}
+
 html, body, #root { height: 100%; }
 body { @apply bg-zinc-900 text-zinc-200 text-sm antialiased; font-family: system-ui, sans-serif; }
 .cm-editor { height: 100%; background: transparent !important; }
