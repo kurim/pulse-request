@@ -230,3 +230,34 @@ async fn cookie_jar_keeps_cookies_between_requests() {
         "{seen:?}"
     );
 }
+
+#[tokio::test]
+async fn form_data_uploads_a_file() {
+    let f = std::env::temp_dir().join("pulse-upload-test.txt");
+    std::fs::write(&f, "FILE-CONTENT").unwrap();
+    let (base, h) = serve(OK).await;
+    let mut req = Request::new("t", Method::Post, base);
+    req.body = Body::FormData {
+        fields: vec![
+            FormField {
+                key: "note".into(),
+                value: FormValue::Text("hi".into()),
+                enabled: true,
+            },
+            FormField {
+                key: "doc".into(),
+                value: FormValue::File(f),
+                enabled: true,
+            },
+        ],
+    };
+    execute(&Client::new(), &req, &HashMap::new())
+        .await
+        .unwrap();
+    let raw = h.await.unwrap();
+    assert!(
+        raw.contains(r#"name="doc"; filename="pulse-upload-test.txt""#),
+        "{raw}"
+    );
+    assert!(raw.contains("FILE-CONTENT") && raw.contains("hi"));
+}
