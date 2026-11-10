@@ -98,6 +98,7 @@ pub fn resolve(req: &Request, vars: &Vars) -> Request {
         pre_script: String::new(),
         post_script: String::new(),
         description: String::new(),
+        timeout_secs: req.timeout_secs,
     }
 }
 

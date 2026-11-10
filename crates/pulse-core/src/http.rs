@@ -20,7 +20,12 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
         }
     }
     let method = reqwest::Method::from_bytes(req.method.as_str().as_bytes()).expect("valid method");
-    let mut rb = client.request(method, url).timeout(Duration::from_secs(60));
+    let mut rb = client.request(method, url);
+    // 0 = no timeout (reqwest has none by default)
+    match req.timeout_secs.unwrap_or(60) {
+        0 => {}
+        s => rb = rb.timeout(Duration::from_secs(s)),
+    }
 
     for h in req.headers.iter().filter(|h| h.enabled) {
         rb = rb.header(h.key.as_str(), h.value.as_str());
