@@ -95,7 +95,7 @@ fn rsa_sign_verifies() {
     // NUL padding and a BOM (Windows file leftovers) must not break the key
     s.environment.insert(
         "PRIVATE_KEY".into(),
-        format!("\u{feff}{}\0\0\n", pem.replace("\n", "\0\n")),
+        format!("\u{feff}{}\0\0\n", pem.replace("\n", "\r\n")),
     );
     let o = run(
         r#"const sig = pm.crypto.rsaSignSha256(pm.environment.get("PRIVATE_KEY"), "payload");
@@ -116,7 +116,7 @@ fn errors_and_limits() {
     let e = run("throw new Error('boom')", state()).unwrap_err();
     assert!(e.to_string().contains("boom"), "{e}");
     let e = run(r#"pm.crypto.rsaSignSha256("bad", "x")"#, state()).unwrap_err();
-    assert!(e.to_string().contains("invalid RSA"), "{e}");
+    assert!(e.to_string().contains("not PEM text"), "{e}");
     assert!(run("while(true){}", state()).is_err());
 }
 
@@ -165,4 +165,17 @@ fn globals_collection_and_scope_variables() {
     assert_eq!(o.state.globals["g2"], "G1");
     assert_eq!(o.state.collection["c2"], "x");
     assert_eq!(o.state.variables["l"], "G,C,F,abc,x,false");
+}
+
+#[test]
+fn non_pem_key_error_names_the_problem() {
+    let mut s = state();
+    s.environment.insert("K".into(), r"C:\tools\ucs.pem".into());
+    let e = run(
+        r#"pm.crypto.rsaSignSha256(pm.environment.get("K"), "x")"#,
+        s,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(e.contains("not PEM text") && e.contains(r"C:\tools"), "{e}");
 }
