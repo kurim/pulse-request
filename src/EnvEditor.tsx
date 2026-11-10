@@ -32,7 +32,7 @@ export default function EnvEditor() {
         </div>
         <div class="flex-1 overflow-auto">
           <Show when={env()} fallback={<p class="p-4 text-zinc-500">Noch keine Umgebung. Lege mit „+ Neu“ eine an.</p>}>
-            <KvTable description rows={env().variables} onChange={(rows) => setWs("environments", idx(), "variables", rows)} />
+            <KvTable description kinds rows={env().variables} onChange={(rows) => setWs("environments", idx(), "variables", rows)} />
           </Show>
         </div>
       </div>

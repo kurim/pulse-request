@@ -1,0 +1,78 @@
+//! File and secret environment variables.
+//! Secrets live in the OS keychain (Windows Credential Manager, macOS Keychain, Linux keyutils),
+//! never in the workspace files. File variables are read when a request is sent.
+use pulse_core::{Environment, KeyValue, VarKind};
+use std::path::Path;
+
+fn entry(dir: &Path, env: &str, key: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new("PulseRequest", &format!("{}|{env}|{key}", dir.display()))
+        .map_err(|e| format!("Schlüsselbund: {e}"))
+}
+
+/// Moves secret values into the keychain and returns copies safe to write to disk.
+/// Fails (instead of falling back to plain text) if the keychain is unavailable.
+pub fn store(dir: &Path, envs: &[Environment]) -> Result<Vec<Environment>, String> {
+    let mut out = envs.to_vec();
+    for env in &mut out {
+        for v in env.variables.iter_mut().filter(|v| v.kind == VarKind::Secret) {
+            if !v.key.is_empty() {
+                let e = entry(dir, &env.name, &v.key)?;
+                if v.value.is_empty() {
+                    let _ = e.delete_credential();
+                } else {
+                    e.set_password(&v.value).map_err(|e| format!("Schlüsselbund: {e}"))?;
+                }
+            }
+            v.value.clear();
+        }
+    }
+    Ok(out)
+}
+
+/// Fills secret values back in from the keychain (missing ones stay empty).
+pub fn fill(dir: &Path, envs: &mut [Environment]) {
+    for env in envs {
+        for v in env.variables.iter_mut().filter(|v| v.kind == VarKind::Secret) {
+            if let Ok(p) = entry(dir, &env.name, &v.key).and_then(|e| e.get_password().map_err(|e| e.to_string())) {
+                v.value = p;
+            }
+        }
+    }
+}
+
+/// Replaces the path of every enabled file variable with the file's content (relative paths
+/// are relative to the workspace folder).
+pub fn read_files(dir: &Path, vars: &mut [KeyValue]) -> Result<(), String> {
+    for v in vars.iter_mut().filter(|v| v.enabled && v.kind == VarKind::File) {
+        v.value = std::fs::read_to_string(dir.join(&v.value))
+            .map_err(|e| format!("Variable „{}“: Datei „{}“ nicht lesbar: {e}", v.key, v.value))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn secrets_are_blanked_and_files_read() {
+        keyring::set_default_credential_builder(keyring::mock::default_credential_builder());
+        let mut s = KeyValue::new("pem", "TOPSECRET");
+        s.kind = VarKind::Secret;
+        let env = Environment { name: "e".into(), variables: vec![s, KeyValue::new("a", "b")] };
+        let out = store(Path::new("/w"), &[env]).unwrap();
+        assert_eq!(out[0].variables[0].value, "");
+        assert_eq!(out[0].variables[1].value, "b");
+
+        let d = std::env::temp_dir().join("pulse-secrets-test");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("k.pem"), "-----BEGIN-----").unwrap();
+        let mut f = KeyValue::new("pem", "k.pem");
+        f.kind = VarKind::File;
+        let mut vars = vec![f.clone()];
+        read_files(&d, &mut vars).unwrap();
+        assert_eq!(vars[0].value, "-----BEGIN-----");
+        f.value = "missing.pem".into();
+        assert!(read_files(&d, &mut [f]).unwrap_err().contains("pem"));
+    }
+}
