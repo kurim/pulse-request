@@ -4,9 +4,49 @@
 use pulse_core::{Environment, KeyValue, VarKind};
 use std::path::Path;
 
-fn entry(dir: &Path, env: &str, key: &str) -> Result<keyring::Entry, String> {
-    keyring::Entry::new("PulseRequest", &format!("{}|{env}|{key}", dir.display()))
-        .map_err(|e| format!("Schlüsselbund: {e}"))
+fn entry(name: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new("PulseRequest", name).map_err(|e| format!("Schlüsselbund: {e}"))
+}
+
+// Windows Credential Manager rejects values over ~1280 chars (a PEM is longer), so a long
+// secret is split: the main entry holds "chunks:N", the pieces live under "<name>#i".
+const CHUNK: usize = 500;
+const MARK: &str = "chunks:";
+
+fn split(value: &str) -> Vec<String> {
+    let c: Vec<char> = value.chars().collect();
+    c.chunks(CHUNK).map(|p| p.iter().collect()).collect()
+}
+
+fn put(name: &str, value: &str) -> Result<(), String> {
+    let set = |n: &str, v: &str| {
+        entry(n)?
+            .set_password(v)
+            .map_err(|e| format!("Schlüsselbund: {e}"))
+    };
+    let parts = split(value);
+    set(name, &format!("{MARK}{}", parts.len()))?;
+    parts
+        .iter()
+        .enumerate()
+        .try_for_each(|(i, p)| set(&format!("{name}#{i}"), p))
+}
+
+fn get(name: &str) -> Result<String, String> {
+    let main = entry(name)?.get_password().map_err(|e| e.to_string())?;
+    let Some(n) = main
+        .strip_prefix(MARK)
+        .and_then(|n| n.parse::<usize>().ok())
+    else {
+        return Ok(main); // value stored before chunking was added
+    };
+    (0..n)
+        .map(|i| {
+            entry(&format!("{name}#{i}"))?
+                .get_password()
+                .map_err(|e| e.to_string())
+        })
+        .collect()
 }
 
 /// Moves secret values into the keychain and returns copies safe to write to disk.
@@ -20,12 +60,11 @@ pub fn store(dir: &Path, envs: &[Environment]) -> Result<Vec<Environment>, Strin
             .filter(|v| v.kind == VarKind::Secret)
         {
             if !v.key.is_empty() {
-                let e = entry(dir, &env.name, &v.key)?;
+                let name = format!("{}|{}|{}", dir.display(), env.name, v.key);
                 if v.value.is_empty() {
-                    let _ = e.delete_credential();
+                    let _ = entry(&name)?.delete_credential();
                 } else {
-                    e.set_password(&v.value)
-                        .map_err(|e| format!("Schlüsselbund: {e}"))?;
+                    put(&name, &v.value)?;
                 }
             }
             v.value.clear();
@@ -42,9 +81,7 @@ pub fn fill(dir: &Path, envs: &mut [Environment]) {
             .iter_mut()
             .filter(|v| v.kind == VarKind::Secret)
         {
-            if let Ok(p) = entry(dir, &env.name, &v.key)
-                .and_then(|e| e.get_password().map_err(|e| e.to_string()))
-            {
+            if let Ok(p) = get(&format!("{}|{}|{}", dir.display(), env.name, v.key)) {
                 v.value = p;
             }
         }
@@ -71,6 +108,14 @@ pub fn read_files(dir: &Path, vars: &mut [KeyValue]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn long_values_split_into_small_chunks() {
+        let pem = "äöü-----BEGIN-----\n".repeat(200);
+        let parts = split(&pem);
+        assert!(parts.len() > 1 && parts.iter().all(|p| p.chars().count() <= CHUNK));
+        assert_eq!(parts.concat(), pem);
+    }
 
     #[test]
     fn secrets_are_blanked_and_files_read() {
