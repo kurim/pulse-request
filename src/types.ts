@@ -24,7 +24,7 @@ export type Auth =
 export interface Request {
   name: string; method: Method; url: string;
   params: KeyValue[]; headers: KeyValue[]; body: Body; auth: Auth;
-  pre_script: string; post_script: string;
+  pre_script: string; post_script: string; description?: string;
 }
 /** What a collection or folder passes down to everything below it. */
 export interface Scope { description: string; auth: Auth; pre_script: string; post_script: string; variables: KeyValue[] }

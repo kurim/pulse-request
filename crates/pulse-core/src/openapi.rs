@@ -304,7 +304,7 @@ pub fn import(text: &str) -> Result<Imported> {
             } else {
                 Auth::Inherit
             };
-            req.pre_script = String::new();
+            req.description = op["description"].as_str().unwrap_or_default().into();
             let target = match op["tags"].get(0).and_then(Value::as_str) {
                 Some(t) => match folders.iter_mut().find(|(n, _)| n == t) {
                     Some((_, v)) => v,
@@ -422,6 +422,9 @@ pub fn export(c: &Collection, base_url: Option<&str>) -> Value {
         server = server.or(srv);
         let mut op = Map::new();
         op.insert("summary".into(), json!(r.name));
+        if !r.description.is_empty() {
+            op.insert("description".into(), json!(r.description));
+        }
         let mut id: String = r.name.chars().filter(|c| c.is_alphanumeric()).collect();
         while ids.contains(&id) || id.is_empty() {
             id.push('_');
@@ -576,6 +579,7 @@ paths:
     get:
       tags: [pets]
       summary: List pets
+      description: Returns all pets.
       parameters:
         - {name: limit, in: query, schema: {type: integer, default: 10}}
     post:
@@ -613,6 +617,7 @@ paths:
             panic!()
         };
         assert_eq!(list.url, "{{baseUrl}}/pets");
+        assert_eq!(list.description, "Returns all pets.");
         assert!(!list.params[0].enabled && list.params[0].value == "10");
         assert_eq!(list.auth, Auth::Inherit);
         assert!(matches!(i.collection.scope.auth, Auth::Bearer { .. }));

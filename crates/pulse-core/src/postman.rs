@@ -165,6 +165,10 @@ fn request(item: &Value) -> Request {
     req.headers = rows(&r["header"]);
     req.body = body(&r["body"]);
     req.auth = auth(&r["auth"]);
+    req.description = desc(&r["description"]);
+    if req.description.is_empty() {
+        req.description = desc(&item["description"]);
+    }
     req.pre_script = script(&item["event"], "prerequest");
     req.post_script = script(&item["event"], "test");
     req
@@ -218,7 +222,7 @@ mod tests {
         let i = import(
             r#"{"info":{"name":"Demo","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
             "variable":[{"key":"baseUrl","value":"https://x.io"}],
-            "item":[{"name":"Users","item":[{"name":"Create","request":{"method":"POST",
+            "item":[{"name":"Users","item":[{"name":"Create","request":{"method":"POST","description":"Makes one",
               "header":[{"key":"X-A","value":"1","description":"hdr"}],
               "url":{"raw":"{{baseUrl}}/u?a=1","query":[{"key":"a","value":"1","disabled":true}]},
               "body":{"mode":"raw","raw":"{}","options":{"raw":{"language":"json"}}},
@@ -236,6 +240,7 @@ mod tests {
             panic!()
         };
         assert_eq!((r.method, r.url.as_str()), (Method::Post, "{{baseUrl}}/u"));
+        assert_eq!(r.description, "Makes one");
         assert!(!r.params[0].enabled && r.headers[0].description == "hdr");
         assert!(matches!(r.auth, Auth::Bearer { .. }) && r.pre_script.contains("pm.environment"));
         let Item::Request(p) = &i.collection.items[1] else {
