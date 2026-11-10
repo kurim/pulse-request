@@ -206,6 +206,25 @@ fn auth_from(root: &Value, op: &Value, env: &mut Vec<KeyValue>) -> Auth {
     }
 }
 
+/// `info` block -> Markdown-ish text for the collection overview.
+fn describe(root: &Value) -> String {
+    let info = &root["info"];
+    let text = |v: &Value| v.as_str().filter(|s| !s.is_empty()).map(String::from);
+    let contact: Vec<String> = ["name", "url", "email"]
+        .iter()
+        .filter_map(|k| text(&info["contact"][k]))
+        .collect();
+    [
+        text(&info["description"]),
+        text(&info["version"]).map(|v| format!("Version: {v}")),
+        (!contact.is_empty()).then(|| format!("Kontakt: {}", contact.join(", "))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join("\n\n")
+}
+
 pub fn import(text: &str) -> Result<Imported> {
     let root = parse(text)?;
     if root
@@ -220,13 +239,14 @@ pub fn import(text: &str) -> Result<Imported> {
         .and_then(Value::as_object)
         .ok_or_else(|| bad("missing `paths`"))?;
 
-    let mut env = vec![KeyValue::new(
-        BASE,
-        root.pointer("/servers/0/url")
-            .and_then(Value::as_str)
-            .unwrap_or("http://localhost")
-            .trim_end_matches('/'),
-    )];
+    let base_url = root
+        .pointer("/servers/0/url")
+        .and_then(Value::as_str)
+        .unwrap_or("http://localhost")
+        .trim_end_matches('/');
+    let mut env = vec![KeyValue::new(BASE, base_url)];
+    // global `security` becomes the collection's auth; operations without their own inherit it
+    let collection_auth = auth_from(&root, &Value::Null, &mut env);
     let mut root_items: Vec<Item> = vec![];
     // folder name -> requests, in first-seen order
     let mut folders: Vec<(String, Vec<Item>)> = vec![];
@@ -279,7 +299,11 @@ pub fn import(text: &str) -> Result<Imported> {
             if let Some(rb) = op.get("requestBody") {
                 req.body = body_from(&root, rb);
             }
-            req.auth = auth_from(&root, op, &mut env);
+            req.auth = if op.get("security").is_some() {
+                auth_from(&root, op, &mut env)
+            } else {
+                Auth::Inherit
+            };
             req.pre_script = String::new();
             let target = match op["tags"].get(0).and_then(Value::as_str) {
                 Some(t) => match folders.iter_mut().find(|(n, _)| n == t) {
@@ -311,7 +335,13 @@ pub fn import(text: &str) -> Result<Imported> {
         collection: Collection {
             name: title.into(),
             items,
-            scope: Scope::default(),
+            scope: Scope {
+                description: describe(&root),
+                auth: collection_auth,
+                // also a collection variable, so requests work without a selected environment
+                variables: vec![KeyValue::new(BASE, base_url)],
+                ..Scope::default()
+            },
         },
         environment: Environment {
             name: title.into(),
@@ -466,7 +496,12 @@ pub fn export(c: &Collection, base_url: Option<&str>) -> Value {
         if let Some((mt, m)) = content {
             op.insert("requestBody".into(), json!({"content": {mt: m}}));
         }
-        let (scheme_name, scheme) = match &r.auth {
+        // shortcut: folder-level auth is ignored here, only the collection's is inherited
+        let auth = match &r.auth {
+            Auth::Inherit => &c.scope.auth,
+            a => a,
+        };
+        let (scheme_name, scheme) = match auth {
             Auth::Bearer { .. } => (
                 "bearerAuth",
                 Some(json!({"type": "http", "scheme": "bearer"})),
@@ -497,7 +532,7 @@ pub fn export(c: &Collection, base_url: Option<&str>) -> Value {
 
     let mut doc = json!({
         "openapi": "3.0.3",
-        "info": {"title": c.name, "version": "1.0.0"},
+        "info": {"title": c.name, "version": "1.0.0", "description": c.scope.description},
         "paths": paths,
     });
     if let Some(s) = server {
@@ -579,7 +614,10 @@ paths:
         };
         assert_eq!(list.url, "{{baseUrl}}/pets");
         assert!(!list.params[0].enabled && list.params[0].value == "10");
-        assert!(matches!(list.auth, Auth::Bearer { .. }));
+        assert_eq!(list.auth, Auth::Inherit);
+        assert!(matches!(i.collection.scope.auth, Auth::Bearer { .. }));
+        assert_eq!(i.collection.scope.variables[0].key, "baseUrl");
+        assert!(i.collection.scope.description.contains("Version: 1"));
         let Item::Request(add) = &items[1] else {
             panic!()
         };
