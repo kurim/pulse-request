@@ -519,6 +519,10 @@ pub fn export(c: &Collection, base_url: Option<&str>) -> Value {
                     json!({"type": "apiKey", "name": key, "in": if *in_header {"header"} else {"query"}}),
                 ),
             ),
+            Auth::OAuth2 { .. } => (
+                "bearerAuth",
+                Some(json!({"type": "http", "scheme": "bearer"})),
+            ),
             Auth::None | Auth::Inherit => ("", None),
         };
         if let Some(s) = scheme {

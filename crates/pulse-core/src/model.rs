@@ -153,6 +153,25 @@ pub enum Auth {
         /// `true`: send as header, `false`: as query parameter.
         in_header: bool,
     },
+    /// Fetches a token from `token_url` when a request is sent; sent as a Bearer token.
+    #[serde(rename = "oauth2")]
+    OAuth2 {
+        grant: OAuthGrant,
+        token_url: String,
+        client_id: String,
+        client_secret: String,
+        scope: String,
+        /// Only for the password grant.
+        username: String,
+        password: String,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OAuthGrant {
+    ClientCredentials,
+    Password,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

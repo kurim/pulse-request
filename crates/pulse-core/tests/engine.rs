@@ -1,3 +1,4 @@
+use pulse_core::vars::Vars;
 use pulse_core::*;
 use std::collections::HashMap;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -260,4 +261,48 @@ async fn form_data_uploads_a_file() {
         "{raw}"
     );
     assert!(raw.contains("FILE-CONTENT") && raw.contains("hi"));
+}
+
+#[tokio::test]
+async fn oauth2_client_credentials_fetches_once_and_caches() {
+    use pulse_core::oauth::{resolve, TokenCache};
+    let body = r#"{"access_token":"tok123","expires_in":3600}"#;
+    let resp: &'static str = Box::leak(
+        format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .into_boxed_str(),
+    );
+    let (base, h) = serve(resp).await; // answers exactly one connection
+    let auth = Auth::OAuth2 {
+        grant: OAuthGrant::ClientCredentials,
+        token_url: format!("{base}/{{{{path}}}}"),
+        client_id: "id".into(),
+        client_secret: "sec".into(),
+        scope: "read".into(),
+        username: String::new(),
+        password: String::new(),
+    };
+    let vars: Vars = HashMap::from([("path".to_string(), "token".to_string())]);
+    let cache = TokenCache::default();
+    let c = Client::new();
+    let a = resolve(&c, &auth, &vars, &cache).await.unwrap();
+    assert_eq!(
+        a,
+        Auth::Bearer {
+            token: "tok123".into()
+        }
+    );
+    let raw = h.await.unwrap();
+    assert!(raw.starts_with("POST /token "), "{raw}");
+    assert!(
+        raw.contains("grant_type=client_credentials")
+            && raw.contains("client_secret=sec")
+            && raw.contains("scope=read")
+    );
+    assert!(!raw.contains("username="));
+    // second call must come from the cache (the server is gone)
+    let b = resolve(&c, &auth, &vars, &cache).await.unwrap();
+    assert_eq!(a, b);
 }
