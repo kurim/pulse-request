@@ -3,6 +3,7 @@
 pub mod http;
 pub mod model;
 pub mod openapi;
+pub mod postman;
 pub mod storage;
 pub mod vars;
 
