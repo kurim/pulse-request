@@ -179,9 +179,10 @@ function BodyTab() {
             <KvTable rows={b().fields} onChange={(fields) => set({ type: "url_encoded", fields })} />
           </Match>
           <Match when={body().type === "form_data"}>
-            <KvTable rows={b().fields.map((f: any) => ({ key: f.key, value: f.value.value, enabled: f.enabled }))}
-              onChange={(rows) => set({ type: "form_data", fields: rows.map((r) => ({ key: r.key, enabled: r.enabled, value: { type: "text", value: r.value } })) })} />
-            <p class="px-3 py-2 text-xs text-zinc-500">Nur Text-Felder; Datei-Upload folgt.</p>
+            <KvTable kinds noSecret
+              rows={b().fields.map((f: any) => ({ key: f.key, value: f.value.value, enabled: f.enabled, kind: f.value.type }))}
+              onChange={(rows) => set({ type: "form_data", fields: rows.map((r) => ({ key: r.key, enabled: r.enabled, value: { type: r.kind === "file" ? "file" : "text", value: r.value } })) })} />
+            <p class="px-3 py-2 text-xs text-zinc-500">Typ „Datei“: Pfad zur Datei (Variablen wie {"{{dir}}"} möglich), wird als multipart-Teil hochgeladen.</p>
           </Match>
           <Match when={body().type === "raw"}>
             <CodeEditor lang={b().kind === "json" ? "json" : "text"} value={b().content} onChange={(content) => set({ ...b(), content })} />

@@ -10,6 +10,8 @@ export default function KvTable(p: {
   description?: boolean;
   /** Environment mode: per-row type (text / file path / secret). */
   kinds?: boolean;
+  /** With `kinds`: offer only Text / Datei (form-data), no secrets. */
+  noSecret?: boolean;
 }) {
   const set = (i: number, patch: Partial<KeyValue>) => {
     const rows = p.rows.map((r) => ({ ...r }));
@@ -33,13 +35,13 @@ export default function KvTable(p: {
             <input class={cell} list={p.suggestHeaders ? "hdrs" : undefined} value={r()?.key ?? ""} placeholder={r() ? "" : "Key"}
               onInput={(e) => set(i, { key: e.currentTarget.value })} />
             <input class={cell} type={r()?.kind === "secret" ? "password" : "text"} autocomplete="off"
-              value={r()?.value ?? ""} placeholder={r()?.kind === "file" ? "Pfad zur Datei (z. B. key.pem)" : r() ? "" : "Value"}
+              value={r()?.value ?? ""} placeholder={r()?.kind === "file" ? "Pfad zur Datei (z. B. C:\\tmp\\key.pem)" : r() ? "" : "Value"}
               onInput={(e) => set(i, { value: e.currentTarget.value })} />
             {p.description && <input class={cell} value={r()?.description ?? ""}
               onInput={(e) => set(i, { description: e.currentTarget.value })} />}
             {p.kinds && <select class={cell} disabled={!r()} value={r()?.kind ?? "text"}
               onChange={(e) => set(i, { kind: e.currentTarget.value as KeyValue["kind"] })}>
-              <option value="text">Text</option><option value="file">Datei</option><option value="secret">Geheim</option>
+              <option value="text">Text</option><option value="file">Datei</option>{!p.noSecret && <option value="secret">Geheim</option>}
             </select>}
             <button class="text-zinc-500 hover:text-red-400 px-1" classList={{ invisible: !r() }}
               onClick={() => p.onChange(p.rows.filter((_, j) => j !== i))}>×</button>
