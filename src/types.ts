@@ -23,7 +23,7 @@ export type Auth =
 export interface Request {
   name: string; method: Method; url: string;
   params: KeyValue[]; headers: KeyValue[]; body: Body; auth: Auth;
-  pre_script: string; post_script: string;
+  pre_script: string; post_script: string; description?: string;
 }
 export type Item =
   | { kind: "folder"; name: string; items: Item[] }
