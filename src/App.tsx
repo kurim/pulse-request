@@ -3,6 +3,7 @@ import EnvEditor from "./EnvEditor";
 import RequestPanel from "./RequestPanel";
 import ResponsePanel from "./ResponsePanel";
 import Sidebar from "./Sidebar";
+import TitleBar from "./TitleBar";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
 import { closeTab, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
@@ -16,9 +17,10 @@ export default function App() {
       else if (e.key === "w" && selected()) (e.preventDefault(), closeTab(selected()!));
     });
   });
-  return (
-    <Show when={loaded()} fallback={<div class="p-6 text-zinc-400">{loadError() || "Lade Workspace …"}</div>}>
-      <div class="flex h-full">
+  return (<div class="flex flex-col h-full">
+    <TitleBar />
+    <Show when={loaded()} fallback={<div class="p-6 text-zinc-400 flex-1">{loadError() || "Lade Workspace …"}</div>}>
+      <div class="flex flex-1 min-h-0">
         <Sidebar />
         <main class="flex-1 min-w-0 flex flex-col">
           <TabBar />
@@ -39,5 +41,5 @@ export default function App() {
         <Show when={editingEnvs()}><EnvEditor /></Show>
       </div>
     </Show>
-  );
+  </div>);
 }
