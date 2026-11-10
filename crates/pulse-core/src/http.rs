@@ -9,10 +9,16 @@ pub type Client = reqwest::Client;
 /// Client with an in-memory cookie jar: Set-Cookie of one response is sent on later requests.
 /// Build a new one to empty the jar.
 pub fn client() -> Client {
-    reqwest::Client::builder()
-        .cookie_store(true)
-        .build()
-        .expect("client")
+    client_with_proxy("").expect("client")
+}
+
+/// Like [`client`], but routes through `proxy` (e.g. `http://host:8080`). Empty = system/env proxy.
+pub fn client_with_proxy(proxy: &str) -> Result<Client> {
+    let mut b = reqwest::Client::builder().cookie_store(true);
+    if !proxy.trim().is_empty() {
+        b = b.proxy(reqwest::Proxy::all(proxy.trim()).map_err(|e| Error::Url(e.to_string()))?);
+    }
+    b.build().map_err(|e| Error::Url(e.to_string()))
 }
 
 /// Resolves variables and sends the request. Pass a shared `Client` to reuse connections.

@@ -14,6 +14,7 @@ use tokio::task::AbortHandle;
 
 struct App {
     client: Mutex<Client>,
+    proxy: Mutex<String>,
     /// OAuth2 access tokens, memory only.
     tokens: pulse_core::oauth::TokenCache,
     dir: PathBuf,
@@ -147,7 +148,18 @@ async fn save_file(
 
 #[tauri::command]
 fn clear_cookies(app: State<'_, App>) {
-    *app.client.lock().unwrap() = pulse_core::client();
+    let proxy = app.proxy.lock().unwrap().clone();
+    *app.client.lock().unwrap() =
+        pulse_core::client_with_proxy(&proxy).unwrap_or_else(|_| pulse_core::client());
+}
+
+/// Empty = system/env proxy. Rebuilding the client also empties the cookie jar.
+#[tauri::command]
+fn set_proxy(app: State<'_, App>, url: String) -> Result<(), String> {
+    let c = pulse_core::client_with_proxy(&url).map_err(|e| e.to_string())?;
+    *app.client.lock().unwrap() = c;
+    *app.proxy.lock().unwrap() = url;
+    Ok(())
 }
 
 #[tauri::command]
@@ -331,6 +343,7 @@ pub fn run() {
                 .unwrap_or(app.path().app_data_dir()?.join("workspace"));
             app.manage(App {
                 client: Mutex::new(pulse_core::client()),
+                proxy: Mutex::default(),
                 tokens: Default::default(),
                 dir,
                 running: Mutex::default(),
@@ -347,6 +360,7 @@ pub fn run() {
             export_openapi,
             save_file,
             clear_cookies,
+            set_proxy,
             send_request,
             cancel_request
         ])
