@@ -1,5 +1,8 @@
 //! Tauri shell: thin IPC layer over pulse-core (HTTP, storage) and pulse-script.
-use pulse_core::{storage, vars, Client, Collection, Environment, Item, KeyValue, Method, Request};
+use pulse_core::{
+    inherit_from, storage, vars, Client, Collection, Environment, Item, KeyValue, Method, Request,
+    Scope,
+};
 use pulse_script::{LogLine, ScriptState};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -46,9 +49,11 @@ fn sample() -> (Collection, Vec<Environment>) {
     post.pre_script = "pm.request.headers.set(\"X-Nonce\", pm.crypto.randomHex(8));".into();
     let c = Collection {
         name: "Sample".into(),
+        scope: Scope::default(),
         items: vec![Item::Folder {
             name: "httpbin".into(),
             items: vec![Item::Request(get), Item::Request(post)],
+            scope: Scope::default(),
         }],
     };
     let env = Environment {
@@ -128,8 +133,14 @@ async fn script(
         .map_err(|e| format!("{what}: {e}"))
 }
 
-/// pre-request script -> HTTP -> after-response script.
-async fn flow(client: Client, mut req: Request, env: Vec<KeyValue>) -> Result<SendResult, String> {
+/// Collection/folder scripts, then the request's own: pre-request -> HTTP -> after-response.
+async fn flow(
+    client: Client,
+    mut req: Request,
+    env: Vec<KeyValue>,
+    scopes: Vec<Scope>,
+) -> Result<SendResult, String> {
+    let inherited = inherit_from(&mut req, &scopes);
     let mut environment = vars::from_environment(&Environment {
         name: String::new(),
         variables: env,
@@ -137,26 +148,31 @@ async fn flow(client: Client, mut req: Request, env: Vec<KeyValue>) -> Result<Se
     let mut script_vars = HashMap::new();
     let mut logs = vec![];
 
-    if !req.pre_script.trim().is_empty() {
-        let state = ScriptState::new(&req, environment.clone());
-        let out = script(req.pre_script.clone(), state, "Pre-request script").await?;
+    let pre = [inherited.pre, vec![req.pre_script.clone()]].concat();
+    for code in pre.into_iter().filter(|c| !c.trim().is_empty()) {
+        let mut state = ScriptState::new(&req, environment.clone());
+        state.variables = script_vars;
+        let out = script(code, state, "Pre-request script").await?;
         out.state.apply_to(&mut req);
         environment = out.state.environment;
         script_vars = out.state.variables;
         logs.extend(out.logs);
     }
 
-    let mut all = environment.clone();
+    // shortcut: scope variables are not visible to pm.variables.get, only to {{var}}
+    let mut all = inherited.vars;
+    all.extend(environment.clone());
     all.extend(script_vars.clone());
     let resp = pulse_core::execute(&client, &req, &all)
         .await
         .map_err(|e| e.to_string())?;
 
-    if !req.post_script.trim().is_empty() {
+    let post = [inherited.post, vec![req.post_script.clone()]].concat();
+    for code in post.into_iter().filter(|c| !c.trim().is_empty()) {
         let mut state = ScriptState::new(&req, environment);
-        state.variables = script_vars;
+        state.variables = script_vars.clone();
         state.response = Some(resp.clone());
-        let out = script(req.post_script.clone(), state, "After-response script").await?;
+        let out = script(code, state, "After-response script").await?;
         environment = out.state.environment;
         logs.extend(out.logs);
     }
@@ -179,8 +195,9 @@ async fn send_request(
     id: String,
     request: Request,
     environment: Vec<KeyValue>,
+    scopes: Vec<Scope>,
 ) -> Result<SendResult, String> {
-    let task = tauri::async_runtime::spawn(flow(app.client.clone(), request, environment));
+    let task = tauri::async_runtime::spawn(flow(app.client.clone(), request, environment, scopes));
     app.running
         .lock()
         .unwrap()
@@ -238,7 +255,10 @@ mod tests {
             let mut buf = vec![0; 4096];
             let n = s.read(&mut buf).await.unwrap();
             let head = String::from_utf8_lossy(&buf[..n]).to_lowercase();
-            let body = format!("{{\"got\":{}}}", head.contains("x-a: from-env"));
+            let body = format!(
+                "{{\"got\":{}}}",
+                head.contains("x-a: from-env") && head.contains("authorization: bearer tok")
+            );
             let resp = format!(
                 "HTTP/1.1 200 OK\r\ncontent-length: {}\r\n\r\n{body}",
                 body.len()
@@ -248,11 +268,25 @@ mod tests {
         let mut req = Request::new("t", Method::Get, format!("http://127.0.0.1:{port}/"));
         req.pre_script = "pm.request.headers.set('X-A', pm.environment.get('a'));".into();
         req.post_script = "pm.environment.set('seen', String(pm.response.json().got));".into();
-        let out = flow(Client::new(), req, vec![KeyValue::new("a", "from-env")])
-            .await
-            .unwrap();
+        let scopes = vec![Scope {
+            auth: pulse_core::Auth::Bearer {
+                token: "tok".into(),
+            },
+            pre_script: "pm.environment.set('order', 'collection');".into(),
+            ..Scope::default()
+        }];
+        req.auth = pulse_core::Auth::Inherit;
+        let out = flow(
+            Client::new(),
+            req,
+            vec![KeyValue::new("a", "from-env")],
+            scopes,
+        )
+        .await
+        .unwrap();
         server.await.unwrap();
         assert_eq!(out.status, 200);
         assert_eq!(out.environment["seen"], "true");
+        assert_eq!(out.environment["order"], "collection");
     }
 }

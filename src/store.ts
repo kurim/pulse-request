@@ -1,14 +1,14 @@
 import { createEffect, createRoot, createSignal } from "solid-js";
 import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import { invoke } from "@tauri-apps/api/core";
-import type { Collection, Environment, Item, KeyValue, Request, SendResult, Workspace } from "./types";
-import { newRequest } from "./types";
+import type { Collection, Environment, Item, KeyValue, Request, Scope, SendResult, Workspace } from "./types";
+import { emptyScope, newRequest } from "./types";
 
 export type Path = number[];
 export type Reply = { ok: SendResult } | { error: string };
 
 export const [ws, setWs] = createStore<{ collection: Collection; environments: Environment[] }>({
-  collection: { name: "", items: [] },
+  collection: { name: "", items: [], scope: emptyScope() },
   environments: [],
 });
 
@@ -46,9 +46,38 @@ export const currentRequest = (): (Request & { kind: "request" }) | undefined =>
   return it && it.kind === "request" ? it : undefined;
 };
 
+/** Collection (path `[]`) or folder: the nodes that carry a `scope`. */
+export type ScopeNode = { name: string; scope: Scope };
+export const nodeAt = (p: Path, root: Collection = ws.collection): ScopeNode | undefined => {
+  if (!p.length) return root;
+  const it = itemAt(p, root.items);
+  return it?.kind === "folder" ? it : undefined;
+};
+
+export const currentNode = () => {
+  const p = selected();
+  return p ? nodeAt(p) : undefined;
+};
+
+/** Scopes above (and excluding) a request path, outermost first. */
+export const scopesFor = (p: Path): Scope[] =>
+  Array.from({ length: p.length }, (_, n) => nodeAt(p.slice(0, n))?.scope).filter((s): s is Scope => !!s);
+
 export const activeEnv = () => ws.environments.find((e) => e.name === envName());
-export const knownVars = () =>
-  new Set((activeEnv()?.variables ?? []).filter((v) => v.enabled).map((v) => v.key));
+export const knownVars = () => {
+  const p = selected();
+  const inherited = (p ? scopesFor(p) : []).flatMap((s) => s.variables);
+  return new Set([...inherited, ...(activeEnv()?.variables ?? [])].filter((v) => v.enabled).map((v) => v.key));
+};
+
+export function updateScope(p: Path, fn: (s: Scope) => void) {
+  setWs("collection", produce((c) => {
+    const n = nodeAt(p, c);
+    if (!n) return;
+    n.scope ??= emptyScope(); // folders from old bundles may lack it
+    fn(n.scope);
+  }));
+}
 
 export function updateRequest(fn: (r: Request) => void) {
   const p = selected();
@@ -109,6 +138,7 @@ export function removeItem(p: Path) {
 }
 
 export function renameItem(p: Path, name: string) {
+  if (!p.length) return setWs("collection", "name", name);
   setWs("collection", "items", produce((root) => {
     const it = itemAt(p, root);
     if (it) it.name = name;
@@ -149,10 +179,12 @@ createRoot(() => {
 
 // ---- sending -----------------------------------------------------------------
 
-export async function send() {
-  const p = selected();
-  const req = currentRequest();
-  if (!p || !req) return;
+export const send = () => sendAt(selected());
+
+/** Sends the request at `p` (current tab by default) and stores the reply; returns it. */
+export async function sendAt(p: Path | null): Promise<Reply | undefined> {
+  const req = p && itemAt(p);
+  if (!p || req?.kind !== "request") return;
   const k = key(p);
   if (sending[k]) return;
   const id = `${k}-${Date.now()}`;
@@ -163,11 +195,12 @@ export async function send() {
       id,
       request: JSON.parse(JSON.stringify(unwrap(req), (kk, v) => (kk === "kind" && v === "request" ? undefined : v))),
       environment: JSON.parse(JSON.stringify(unwrap(env))),
+      scopes: clone(scopesFor(p)),
     });
-    setReplies(k, { ok: r });
     applyEnvironment(r.environment);
+    return (setReplies(k, { ok: r }), { ok: r });
   } catch (e) {
-    setReplies(k, { error: String(e) });
+    return (setReplies(k, { error: String(e) }), { error: String(e) });
   } finally {
     setSending(k, undefined as unknown as string);
   }
@@ -201,7 +234,9 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(unwrap(v)));
 
 /** Adds an imported collection as a new top-level folder (never overwrites) plus its environments. */
 function merge(c: Collection, envs: Environment[]) {
-  setWs("collection", "items", produce((r) => { r.push({ kind: "folder", name: c.name, items: c.items }); }));
+  const fill = (items: Item[]) => items.forEach((i) => i.kind === "folder" && ((i.scope ??= emptyScope()), fill(i.items)));
+  fill(c.items);
+  setWs("collection", "items", produce((r) => { r.push({ kind: "folder", name: c.name, items: c.items, scope: c.scope ?? emptyScope() }); }));
   setWs("environments", produce((list) => {
     for (const e of envs) {
       let name = e.name, n = 2;

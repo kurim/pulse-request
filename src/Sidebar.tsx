@@ -1,6 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { addItem, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, newRequest, openTab, removeItem, renameItem, selected, setEditingEnvs, setEnvName, ws, type Path } from "./store";
-import { METHOD_COLOR, type Item } from "./types";
+import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
 const eq = (a: Path | null, b: Path) => !!a && key(a) === key(b);
 
@@ -25,8 +25,8 @@ function Node(p: { item: Item; path: Path; depth: number }) {
         <button class={btn} title="Löschen" onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}>×</button>
       </div>}>
       {(f) => (<>
-        <div class={row} style={pad} onClick={() => setOpen(!open())}>
-          <span class="w-4 text-zinc-500">{open() ? "▾" : "▸"}</span>{name()}
+        <div class={row} classList={{ "bg-zinc-800": eq(selected(), p.path) }} style={pad} onClick={() => { setOpen(true); openTab(p.path); }}>
+          <span class="w-4 text-zinc-500 hover:text-white" onClick={(e) => { e.stopPropagation(); setOpen(!open()); }}>{open() ? "▾" : "▸"}</span>{name()}
           <button class={btn} title="Request hinzufügen" onClick={(e) => { e.stopPropagation(); setOpen(true); addItem(p.path, newRequest()); }}>+</button>
           <button class={btn} title="Löschen" onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}>×</button>
         </div>
@@ -67,10 +67,11 @@ export default function Sidebar() {
         <span class="flex gap-2 text-sm">
           <ShareMenu />
           <button title="Neuer Request" class="hover:text-white" onClick={() => addItem(null, newRequest())}>＋</button>
-          <button title="Neuer Ordner" class="hover:text-white" onClick={() => addItem(null, { kind: "folder", name: "Neuer Ordner", items: [] })}>📁</button>
+          <button title="Neuer Ordner" class="hover:text-white" onClick={() => addItem(null, { kind: "folder", name: "Neuer Ordner", items: [], scope: emptyScope() })}>📁</button>
         </span>
       </div>
-      <div class="px-3 pb-1 font-semibold truncate">{ws.collection.name}</div>
+      <div class="mx-1 px-2 py-0.5 mb-1 font-semibold truncate cursor-pointer hover:bg-zinc-800 rounded" classList={{ "bg-zinc-800": eq(selected(), []) }}
+        title="Collection-Übersicht" onClick={() => openTab([])}>{ws.collection.name}</div>
       <div class="flex-1 overflow-auto px-1">
         <For each={ws.collection.items}>{(it, i) => <Node item={it} path={[i()]} depth={0} />}</For>
       </div>

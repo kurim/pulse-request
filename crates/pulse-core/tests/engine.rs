@@ -109,10 +109,19 @@ fn storage_roundtrip() {
     };
     let c = Collection {
         name: "Demo".into(),
+        scope: Scope::default(),
         items: vec![
             Item::Folder {
                 name: "Auth".into(),
                 items: vec![Item::Request(login)],
+                scope: Scope {
+                    description: "Login flows".into(),
+                    auth: Auth::Bearer {
+                        token: "{{t}}".into(),
+                    },
+                    variables: vec![KeyValue::new("x", "1")],
+                    ..Scope::default()
+                },
             },
             Item::Request(Request::new("Get", Method::Get, "x")),
             Item::Request(Request::new("Get", Method::Delete, "y")), // slug collision
@@ -131,6 +140,7 @@ fn storage_roundtrip() {
     let small = Collection {
         name: "Demo".into(),
         items: vec![],
+        scope: Scope::default(),
     };
     storage::save_collection(dir.path(), &small).unwrap();
     assert_eq!(storage::load_collection(dir.path()).unwrap(), small);
@@ -141,4 +151,38 @@ fn storage_roundtrip() {
     };
     storage::save_environment(dir.path(), &env).unwrap();
     assert_eq!(storage::load_environments(dir.path()).unwrap(), vec![env]);
+}
+
+#[test]
+fn inherits_nearest_auth_scripts_and_vars() {
+    let tok = |t: &str| Auth::Bearer { token: t.into() };
+    let coll = Scope {
+        auth: tok("coll"),
+        pre_script: "a".into(),
+        variables: vec![KeyValue::new("v", "coll"), KeyValue::new("w", "coll")],
+        ..Scope::default()
+    };
+    let folder = Scope {
+        pre_script: "b".into(),
+        variables: vec![KeyValue::new("v", "folder")],
+        ..Scope::default()
+    };
+    let mut r = Request::new("r", Method::Get, "x");
+    r.auth = Auth::Inherit;
+    let got = inherit_from(&mut r, &[coll.clone(), folder]);
+    assert_eq!(r.auth, tok("coll")); // folder inherits too, so the collection's wins
+    assert_eq!(got.pre, ["a", "b"]);
+    assert_eq!(
+        (got.vars["v"].as_str(), got.vars["w"].as_str()),
+        ("folder", "coll")
+    );
+
+    let mut own = Request::new("r", Method::Get, "x");
+    own.auth = tok("own");
+    inherit_from(&mut own, &[coll]);
+    assert_eq!(own.auth, tok("own"));
+    let mut none = Request::new("r", Method::Get, "x");
+    none.auth = Auth::Inherit;
+    inherit_from(&mut none, &[]);
+    assert_eq!(none.auth, Auth::None);
 }

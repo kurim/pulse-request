@@ -4,7 +4,8 @@ import RequestPanel from "./RequestPanel";
 import ResponsePanel from "./ResponsePanel";
 import Sidebar from "./Sidebar";
 import TabBar from "./TabBar";
-import { closeTab, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
+import ScopePanel from "./ScopePanel";
+import { closeTab, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
 
 export default function App() {
   onMount(() => {
@@ -22,8 +23,11 @@ export default function App() {
         <main class="flex-1 min-w-0 flex flex-col">
           <TabBar />
           <Show when={currentRequest()} fallback={
-            <div class="m-auto text-zinc-500 text-center">Wähle links einen Request oder lege einen neuen an.<br />
-              <span class="text-xs">Workspace: {workspacePath()}</span></div>}>
+            <Show when={currentNode()} fallback={
+              <div class="m-auto text-zinc-500 text-center">Wähle links einen Request oder lege einen neuen an.<br />
+                <span class="text-xs">Workspace: {workspacePath()}</span></div>}>
+              <For each={[selected()!.join(".")]}>{() => <ScopePanel path={selected()!} />}</For>
+            </Show>}>
             {/* re-keyed per request so editors start fresh */}
             <For each={[selected()!.join(".")]}>{() => (<>
               <div class="flex-1 min-h-0 basis-1/2"><RequestPanel /></div>

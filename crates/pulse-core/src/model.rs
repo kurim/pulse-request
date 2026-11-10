@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -116,6 +117,8 @@ pub enum Body {
 pub enum Auth {
     #[default]
     None,
+    /// Use the nearest folder/collection auth that is not `Inherit`.
+    Inherit,
     Bearer {
         token: String,
     },
@@ -172,7 +175,12 @@ impl Request {
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[allow(clippy::large_enum_variant)] // shortcut: requests dominate the tree, boxing buys nothing
 pub enum Item {
-    Folder { name: String, items: Vec<Item> },
+    Folder {
+        name: String,
+        items: Vec<Item>,
+        #[serde(default)]
+        scope: Scope,
+    },
     Request(Request),
 }
 
@@ -180,6 +188,79 @@ pub enum Item {
 pub struct Collection {
     pub name: String,
     pub items: Vec<Item>,
+    #[serde(default)]
+    pub scope: Scope,
+}
+
+/// Settings a collection or folder passes down to everything below it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Scope {
+    #[serde(default)]
+    pub description: String,
+    #[serde(default = "inherit")]
+    pub auth: Auth,
+    #[serde(default)]
+    pub pre_script: String,
+    #[serde(default)]
+    pub post_script: String,
+    /// Lower precedence than the active environment.
+    #[serde(default)]
+    pub variables: Vec<KeyValue>,
+}
+
+fn inherit() -> Auth {
+    Auth::Inherit
+}
+
+impl Default for Scope {
+    fn default() -> Self {
+        Self {
+            description: String::new(),
+            auth: Auth::Inherit,
+            pre_script: String::new(),
+            post_script: String::new(),
+            variables: vec![],
+        }
+    }
+}
+
+/// What a request inherits from its collection and folders.
+#[derive(Debug, Default)]
+pub struct Inherited {
+    /// Scripts to run before the request's own one, outermost first.
+    pub pre: Vec<String>,
+    pub post: Vec<String>,
+    pub vars: HashMap<String, String>,
+}
+
+/// Applies `scopes` (collection first, innermost folder last) to `req`: resolves
+/// `Auth::Inherit` and collects inherited scripts and variables.
+pub fn inherit_from(req: &mut Request, scopes: &[Scope]) -> Inherited {
+    if req.auth == Auth::Inherit {
+        req.auth = scopes
+            .iter()
+            .rev()
+            .map(|s| &s.auth)
+            .find(|a| **a != Auth::Inherit)
+            .cloned()
+            .unwrap_or_default();
+    }
+    let mut out = Inherited::default();
+    for s in scopes {
+        if !s.pre_script.trim().is_empty() {
+            out.pre.push(s.pre_script.clone());
+        }
+        if !s.post_script.trim().is_empty() {
+            out.post.push(s.post_script.clone());
+        }
+        out.vars.extend(
+            s.variables
+                .iter()
+                .filter(|v| v.enabled)
+                .map(|v| (v.key.clone(), v.value.clone())),
+        );
+    }
+    out
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

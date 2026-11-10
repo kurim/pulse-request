@@ -18,6 +18,8 @@ const ENV_DIR: &str = "environments";
 #[derive(Serialize, Deserialize)]
 struct Meta {
     name: String,
+    #[serde(default)]
+    scope: Scope,
 }
 
 fn slug(name: &str) -> String {
@@ -67,6 +69,7 @@ pub fn save_collection(dir: &Path, c: &Collection) -> Result<()> {
         &dir.join("collection.json"),
         &Meta {
             name: c.name.clone(),
+            scope: c.scope.clone(),
         },
     )?;
     write_items(dir, &c.items)
@@ -90,10 +93,16 @@ fn write_items(dir: &Path, items: &[Item]) -> Result<()> {
                 let base = unique(&mut taken, slug(&r.name));
                 write_json(&dir.join(format!("{base}{REQ_EXT}")), r)?;
             }
-            Item::Folder { name, items } => {
+            Item::Folder { name, items, scope } => {
                 let sub = dir.join(unique(&mut taken, slug(name)));
                 fs::create_dir_all(&sub)?;
-                write_json(&sub.join("folder.json"), &Meta { name: name.clone() })?;
+                write_json(
+                    &sub.join("folder.json"),
+                    &Meta {
+                        name: name.clone(),
+                        scope: scope.clone(),
+                    },
+                )?;
                 write_items(&sub, items)?;
             }
         }
@@ -106,6 +115,7 @@ pub fn load_collection(dir: &Path) -> Result<Collection> {
     Ok(Collection {
         name: meta.name,
         items: read_items(dir)?,
+        scope: meta.scope,
     })
 }
 
@@ -124,6 +134,7 @@ fn read_items(dir: &Path) -> Result<Vec<Item>> {
             items.push(Item::Folder {
                 name: meta.name,
                 items: read_items(&p)?,
+                scope: meta.scope,
             });
         } else if name.ends_with(REQ_EXT) {
             items.push(Item::Request(read_json(&p)?));

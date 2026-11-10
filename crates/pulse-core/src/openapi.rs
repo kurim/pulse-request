@@ -296,7 +296,11 @@ pub fn import(text: &str) -> Result<Imported> {
     }
     let mut items: Vec<Item> = folders
         .into_iter()
-        .map(|(name, items)| Item::Folder { name, items })
+        .map(|(name, items)| Item::Folder {
+            name,
+            items,
+            scope: Scope::default(),
+        })
         .collect();
     items.extend(root_items);
     let title = root
@@ -307,6 +311,7 @@ pub fn import(text: &str) -> Result<Imported> {
         collection: Collection {
             name: title.into(),
             items,
+            scope: Scope::default(),
         },
         environment: Environment {
             name: title.into(),
@@ -368,7 +373,7 @@ fn walk<'a>(
         match it {
             Item::Request(r) => out.push((tag, r)),
             // nested folders collapse to their top-most-below-root name's own name
-            Item::Folder { name, items } => walk(items, Some(name), out),
+            Item::Folder { name, items, .. } => walk(items, Some(name), out),
         }
     }
 }
@@ -476,7 +481,7 @@ pub fn export(c: &Collection, base_url: Option<&str>) -> Value {
                     json!({"type": "apiKey", "name": key, "in": if *in_header {"header"} else {"query"}}),
                 ),
             ),
-            Auth::None => ("", None),
+            Auth::None | Auth::Inherit => ("", None),
         };
         if let Some(s) = scheme {
             schemes.insert(scheme_name.into(), s);
@@ -565,7 +570,7 @@ paths:
             .variables
             .iter()
             .any(|v| v.key == "id" && v.value == "42"));
-        let Item::Folder { name, items } = &i.collection.items[0] else {
+        let Item::Folder { name, items, .. } = &i.collection.items[0] else {
             panic!()
         };
         assert_eq!(name, "pets");
