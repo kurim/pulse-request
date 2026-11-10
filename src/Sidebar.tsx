@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { addItem, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
+import { GLOBALS, addItem, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
 import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
 const [ctx, setCtx] = createSignal<{ x: number; y: number; path: Path } | null>(null);
@@ -126,7 +126,7 @@ export default function Sidebar() {
         <div class="px-3 pb-3">
           <select class="w-full" value={envName()} onChange={(e) => setEnvName(e.currentTarget.value)}>
             <option value="">Keine Umgebung</option>
-            <For each={ws.environments}>{(e) => <option value={e.name}>{e.name}</option>}</For>
+            <For each={ws.environments.filter((e) => e.name !== GLOBALS)}>{(e) => <option value={e.name}>{e.name}</option>}</For>
           </select>
         </div>
       </div>

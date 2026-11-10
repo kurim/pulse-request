@@ -115,3 +115,50 @@ fn errors_and_limits() {
     assert!(e.to_string().contains("invalid RSA"), "{e}");
     assert!(run("while(true){}", state()).is_err());
 }
+
+#[test]
+fn pm_test_and_expect_record_results() {
+    let mut s = state();
+    s.response = Some(Response {
+        status: 200,
+        status_text: "OK".into(),
+        headers: vec![("Content-Type".into(), "application/json".into())],
+        body: br#"{"a":[1,2],"n":5}"#.to_vec(),
+        time_ms: 3,
+    });
+    let o = run(
+        r#"pm.test("ok", () => { pm.response.to.have.status(200); pm.expect(pm.response.json().a).to.have.length(2);
+             pm.expect(pm.response.json()).to.have.property("n", 5); pm.expect(5).to.be.above(1).and.not.equal(4); });
+           pm.test("bad", () => pm.expect(1).to.equal(2));
+           pm.test("throws", () => { throw new Error("boom"); });"#,
+        s,
+    )
+    .unwrap();
+    let r: Vec<_> = o
+        .tests
+        .iter()
+        .map(|t| (t.name.as_str(), t.passed))
+        .collect();
+    assert_eq!(r, [("ok", true), ("bad", false), ("throws", false)]);
+    assert_eq!(o.tests[1].error, "expected 1 to equal 2");
+    assert_eq!(o.tests[2].error, "boom");
+}
+
+#[test]
+fn globals_collection_and_scope_variables() {
+    let mut s = state();
+    s.globals.insert("g".into(), "G".into());
+    s.collection.insert("c".into(), "C".into());
+    s.scope.insert("f".into(), "F".into());
+    s.scope.insert("c".into(), "shadowed".into());
+    let o = run(
+        r#"pm.globals.set("g2", pm.globals.get("g") + 1); pm.collectionVariables.set("c2", "x");
+           pm.variables.set("l", [pm.variables.get("g"), pm.variables.get("c"), pm.variables.get("f"),
+             pm.variables.get("TOKEN"), pm.variables.get("c2"), String(pm.variables.has("nope"))].join(","));"#,
+        s,
+    )
+    .unwrap();
+    assert_eq!(o.state.globals["g2"], "G1");
+    assert_eq!(o.state.collection["c2"], "x");
+    assert_eq!(o.state.variables["l"], "G,C,F,abc,x,false");
+}

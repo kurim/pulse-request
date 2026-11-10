@@ -4,7 +4,7 @@ use pulse_core::{
     inherit_from, storage, vars, Client, Collection, Environment, Item, KeyValue, Method, Request,
     Scope,
 };
-use pulse_script::{LogLine, ScriptState};
+use pulse_script::{LogLine, ScriptState, TestResult};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -36,8 +36,12 @@ struct SendResult {
     size: usize,
     time_ms: u64,
     logs: Vec<LogLine>,
+    tests: Vec<TestResult>,
     /// Environment after the scripts ran (pm.environment.set persists here).
     environment: HashMap<String, String>,
+    /// pm.globals / pm.collectionVariables after the scripts ran.
+    globals: HashMap<String, String>,
+    collection_variables: HashMap<String, String>,
 }
 
 fn sample() -> (Collection, Vec<Environment>) {
@@ -190,6 +194,7 @@ async fn flow(
     client: Client,
     mut req: Request,
     env: Vec<KeyValue>,
+    globals: Vec<KeyValue>,
     scopes: Vec<Scope>,
 ) -> Result<SendResult, String> {
     let inherited = inherit_from(&mut req, &scopes);
@@ -197,22 +202,42 @@ async fn flow(
         name: String::new(),
         variables: env,
     });
+    let as_map = |v: &[KeyValue]| {
+        vars::from_environment(&Environment {
+            name: String::new(),
+            variables: v.to_vec(),
+        })
+    };
+    let mut globals = as_map(&globals);
+    // Root scope = pm.collectionVariables; `inherited.vars` (all scopes) feeds pm.variables.
+    let mut collection = scopes
+        .first()
+        .map(|s| as_map(&s.variables))
+        .unwrap_or_default();
     let mut script_vars = HashMap::new();
     let mut logs = vec![];
+    let mut tests = vec![];
 
     let pre = [inherited.pre, vec![req.pre_script.clone()]].concat();
     for code in pre.into_iter().filter(|c| !c.trim().is_empty()) {
         let mut state = ScriptState::new(&req, environment.clone());
         state.variables = script_vars;
+        state.globals = globals;
+        state.collection = collection;
+        state.scope = inherited.vars.clone();
         let out = script(code, state, "Pre-request script").await?;
         out.state.apply_to(&mut req);
         environment = out.state.environment;
+        globals = out.state.globals;
+        collection = out.state.collection;
         script_vars = out.state.variables;
         logs.extend(out.logs);
+        tests.extend(out.tests);
     }
 
-    // shortcut: scope variables are not visible to pm.variables.get, only to {{var}}
-    let mut all = inherited.vars;
+    let mut all: HashMap<String, String> = globals.clone();
+    all.extend(inherited.vars.clone());
+    all.extend(collection.clone());
     all.extend(environment.clone());
     all.extend(script_vars.clone());
     let resp = pulse_core::execute(&client, &req, &all)
@@ -223,10 +248,16 @@ async fn flow(
     for code in post.into_iter().filter(|c| !c.trim().is_empty()) {
         let mut state = ScriptState::new(&req, environment);
         state.variables = script_vars.clone();
+        state.globals = globals;
+        state.collection = collection;
+        state.scope = inherited.vars.clone();
         state.response = Some(resp.clone());
         let out = script(code, state, "After-response script").await?;
         environment = out.state.environment;
+        globals = out.state.globals;
+        collection = out.state.collection;
         logs.extend(out.logs);
+        tests.extend(out.tests);
     }
 
     Ok(SendResult {
@@ -237,7 +268,10 @@ async fn flow(
         body: resp.text(),
         time_ms: resp.time_ms as u64,
         logs,
+        tests,
         environment,
+        globals,
+        collection_variables: collection,
     })
 }
 
@@ -247,10 +281,18 @@ async fn send_request(
     id: String,
     request: Request,
     mut environment: Vec<KeyValue>,
+    mut globals: Vec<KeyValue>,
     scopes: Vec<Scope>,
 ) -> Result<SendResult, String> {
     secrets::read_files(&app.dir, &mut environment)?;
-    let task = tauri::async_runtime::spawn(flow(app.client.clone(), request, environment, scopes));
+    secrets::read_files(&app.dir, &mut globals)?;
+    let task = tauri::async_runtime::spawn(flow(
+        app.client.clone(),
+        request,
+        environment,
+        globals,
+        scopes,
+    ));
     app.running
         .lock()
         .unwrap()
@@ -337,6 +379,7 @@ mod tests {
             Client::new(),
             req,
             vec![KeyValue::new("a", "from-env")],
+            vec![KeyValue::new("g", "glob")],
             scopes,
         )
         .await

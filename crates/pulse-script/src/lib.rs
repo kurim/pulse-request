@@ -35,10 +35,24 @@ pub struct LogLine {
     pub message: String,
 }
 
+/// One `pm.test` result; a failed assertion records the message instead of aborting the script.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TestResult {
+    pub name: String,
+    pub passed: bool,
+    pub error: String,
+}
+
 /// State a script can read and change. Pass `response` for after-response scripts.
 #[derive(Debug, Clone, Default)]
 pub struct ScriptState {
     pub environment: HashMap<String, String>,
+    /// pm.globals (workspace-wide).
+    pub globals: HashMap<String, String>,
+    /// pm.collectionVariables (root scope of the collection).
+    pub collection: HashMap<String, String>,
+    /// Variables of all collection/folder scopes, read-only for pm.variables.
+    pub scope: HashMap<String, String>,
     pub variables: HashMap<String, String>,
     pub url: String,
     pub method: String,
@@ -50,6 +64,9 @@ impl ScriptState {
     pub fn new(req: &Request, environment: HashMap<String, String>) -> Self {
         Self {
             environment,
+            globals: HashMap::new(),
+            collection: HashMap::new(),
+            scope: HashMap::new(),
             variables: HashMap::new(),
             url: req.url.clone(),
             method: req.method.as_str().to_string(),
@@ -69,6 +86,7 @@ impl ScriptState {
 pub struct ScriptOutput {
     pub state: ScriptState,
     pub logs: Vec<LogLine>,
+    pub tests: Vec<TestResult>,
 }
 
 #[derive(Deserialize)]
@@ -80,10 +98,13 @@ struct Hdr {
 #[derive(Deserialize)]
 struct Out {
     environment: HashMap<String, String>,
+    globals: HashMap<String, String>,
+    collection: HashMap<String, String>,
     variables: HashMap<String, String>,
     headers: Vec<Hdr>,
     url: String,
     logs: Vec<LogLine>,
+    tests: Vec<TestResult>,
 }
 
 fn throw<T>(ctx: &Ctx<'_>, msg: impl AsRef<str>) -> rquickjs::Result<T> {
@@ -165,6 +186,9 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
 
     let init = serde_json::json!({
         "environment": state.environment,
+        "globals": state.globals,
+        "collection": state.collection,
+        "scope": state.scope,
         "variables": state.variables,
         "url": state.url,
         "method": state.method,
@@ -193,6 +217,9 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
     Ok(ScriptOutput {
         state: ScriptState {
             environment: o.environment,
+            globals: o.globals,
+            collection: o.collection,
+            scope: state.scope,
             variables: o.variables,
             url: o.url,
             method: state.method,
@@ -204,6 +231,7 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
             response: state.response,
         },
         logs: o.logs,
+        tests: o.tests,
     })
 }
 

@@ -71,6 +71,8 @@ export const boundEnv = (p: Path | null): { owner: string; env: string } | undef
   }
 };
 
+/** Reserved environment name holding pm.globals; hidden from the environment picker. */
+export const GLOBALS = "Globals";
 export const activeEnv = () => ws.environments.find((e) => e.name === envName());
 export const knownVars = () => {
   const p = selected();
@@ -203,9 +205,10 @@ export { newRequest };
 export async function init() {
   try {
     const w = await invoke<Workspace>("load_workspace");
+    if (!w.environments.some((e) => e.name === GLOBALS)) w.environments.push({ name: GLOBALS, variables: [] });
     setWs({ collection: w.collection, environments: w.environments });
     setWorkspacePath(w.path);
-    if (!ws.environments.some((e) => e.name === envName())) setEnvName(ws.environments[0]?.name ?? "");
+    if (!ws.environments.some((e) => e.name === envName())) setEnvName(ws.environments.find((e) => e.name !== GLOBALS)?.name ?? "");
     setLoaded(true);
   } catch (e) {
     setLoadError(String(e));
@@ -308,9 +311,12 @@ export async function sendAt(p: Path | null): Promise<Reply | undefined> {
       id,
       request: JSON.parse(JSON.stringify(unwrap(req), (kk, v) => (kk === "kind" && v === "request" ? undefined : v))),
       environment: JSON.parse(JSON.stringify(unwrap(env))),
+      globals: clone(ws.environments.find((e) => e.name === GLOBALS)?.variables ?? []),
       scopes: clone(scopesFor(p)),
     });
-    applyEnvironment(r.environment);
+    applyVars(ws.environments.find((e) => e.name === envName()), r.environment, "environments");
+    applyVars(ws.environments.find((e) => e.name === GLOBALS), r.globals, "environments");
+    applyVars(ws.collection.scope, r.collection_variables, "collection");
     return (setReplies(k, { ok: r }), { ok: r });
   } catch (e) {
     return (setReplies(k, { error: String(e) }), { error: String(e) });
@@ -325,21 +331,21 @@ export const cancel = () => {
   if (id) invoke("cancel_request", { id });
 };
 
-/** pm.environment.set() in scripts writes back into the active environment. */
-function applyEnvironment(env: Record<string, string>) {
-  const name = envName();
-  setWs("environments", produce((list) => {
-    const e = list.find((x) => x.name === name);
-    if (!e) return;
+/** Scripts write pm.environment / pm.globals / pm.collectionVariables back into their rows. */
+function applyVars(target: { variables: KeyValue[] } | undefined, env: Record<string, string>, root: "environments" | "collection") {
+  if (!target) return;
+  const touch = (t: { variables: KeyValue[] }) => {
     // from_environment only returns enabled rows, so an enabled row that is gone was unset by a script
-    e.variables = e.variables.filter((x) => !x.enabled || !x.key || x.key in env);
+    t.variables = t.variables.filter((x) => !x.enabled || !x.key || x.key in env);
     for (const [k, v] of Object.entries(env)) {
-      const row = e.variables.find((x) => x.key === k);
+      const row = t.variables.find((x) => x.key === k);
       if (row?.kind === "file") continue; // its value is the path; the env map only holds the content
-      if (!row) e.variables.push({ key: k, value: v, enabled: true });
+      if (!row) t.variables.push({ key: k, value: v, enabled: true });
       else if (row.value !== v) row.value = v;
     }
-  }));
+  };
+  if (root === "collection") setWs("collection", "scope", produce(touch as any));
+  else setWs("environments", produce((list) => touch(list.find((x) => x.name === (target as Environment).name)!)));
 }
 
 // ---- import / export ---------------------------------------------------------

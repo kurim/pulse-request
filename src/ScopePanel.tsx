@@ -1,7 +1,7 @@
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import KvTable from "./KvTable";
 import { AuthEditor, Script } from "./RequestPanel";
-import { nodeAt, openTab, renameItem, replies, sendAt, setReplies, updateScope, ws, type Path } from "./store";
+import { GLOBALS, nodeAt, openTab, renameItem, replies, sendAt, setReplies, updateScope, ws, type Path } from "./store";
 import type { Item } from "./types";
 
 const TABS = ["Overview", "Authorization", "Scripts", "Variables", "Runs"] as const;
@@ -47,7 +47,7 @@ export default function ScopePanel(p: { path: Path }) {
                 Standard-Environment
                 <select value={scope().environment ?? ""} onChange={(e) => upd((s) => (s.environment = e.currentTarget.value || undefined))}>
                   <option value="">– keine –</option>
-                  <For each={ws.environments}>{(e) => <option value={e.name}>{e.name}</option>}</For>
+                  <For each={ws.environments.filter((e) => e.name !== GLOBALS)}>{(e) => <option value={e.name}>{e.name}</option>}</For>
                 </select>
                 <span class="text-xs text-zinc-500">wird beim Arbeiten in dieser Collection automatisch aktiv</span>
               </label>
