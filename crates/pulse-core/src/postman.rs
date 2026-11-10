@@ -28,6 +28,7 @@ fn row(v: &Value) -> KeyValue {
         value: s(&v["value"]),
         enabled: !v["disabled"].as_bool().unwrap_or(false),
         description: desc(&v["description"]),
+        kind: VarKind::Text,
     }
 }
 

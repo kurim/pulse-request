@@ -335,6 +335,7 @@ function applyEnvironment(env: Record<string, string>) {
     e.variables = e.variables.filter((x) => !x.enabled || !x.key || x.key in env);
     for (const [k, v] of Object.entries(env)) {
       const row = e.variables.find((x) => x.key === k);
+      if (row?.kind === "file") continue; // its value is the path; the env map only holds the content
       if (!row) e.variables.push({ key: k, value: v, enabled: true });
       else if (row.value !== v) row.value = v;
     }
@@ -398,9 +399,14 @@ export async function importFile() {
   }
 }
 
+/** Secrets never leave the machine in exported bundles. */
+const stripSecrets = (e: Environment): Environment => ({
+  ...e, variables: e.variables.map((v) => (v.kind === "secret" ? { ...v, value: "" } : v)),
+});
+
 export function exportBundle(withEnvs: boolean) {
   download(`${ws.collection.name || "collection"}.pulse.json`, JSON.stringify({
-    [BUNDLE]: 1, collection: clone(ws.collection), environments: withEnvs ? clone(ws.environments) : [],
+    [BUNDLE]: 1, collection: clone(ws.collection), environments: withEnvs ? clone(ws.environments).map(stripSecrets) : [],
   }, null, 2) + "\n");
 }
 
