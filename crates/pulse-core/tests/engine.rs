@@ -306,3 +306,10 @@ async fn oauth2_client_credentials_fetches_once_and_caches() {
     let b = resolve(&c, &auth, &vars, &cache).await.unwrap();
     assert_eq!(a, b);
 }
+
+#[test]
+fn proxy_url_is_validated() {
+    assert!(client_with_proxy("").is_ok());
+    assert!(client_with_proxy("http://127.0.0.1:8080").is_ok());
+    assert!(client_with_proxy("not a url").is_err());
+}

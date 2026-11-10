@@ -3,7 +3,7 @@ import EnvEditor from "./EnvEditor";
 import RequestPanel from "./RequestPanel";
 import ResponsePanel from "./ResponsePanel";
 import Sidebar from "./Sidebar";
-import TitleBar from "./TitleBar";
+import TitleBar, { applyProxy } from "./TitleBar";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
 import { closeTab, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
@@ -11,6 +11,7 @@ import { closeTab, currentNode, currentRequest, editingEnvs, init, loaded, loadE
 export default function App() {
   onMount(() => {
     init();
+    applyProxy();
     addEventListener("keydown", (e) => {
       if (!e.ctrlKey) return;
       if (e.key === "Enter") (e.preventDefault(), send());

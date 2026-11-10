@@ -1,5 +1,11 @@
 import { createSignal, onCleanup, onMount } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
+
+const KEY = "pulse.proxy";
+const saved = () => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } };
+/** Applies the stored proxy to the backend client; call once at startup. */
+export const applyProxy = () => saved() && invoke("set_proxy", { url: saved() }).catch(() => {});
 
 // Custom title bar (window has decorations: false). Dragging and double-click-to-maximize
 // come from data-tauri-drag-region; resize borders, shadow and Windows snap stay native.
@@ -12,10 +18,26 @@ export default function TitleBar() {
     const un = await win.onResized(sync);
     onCleanup(un);
   });
+  const [open, setOpen] = createSignal(false);
+  const [err, setErr] = createSignal("");
+  const setProxy = async (url: string) => {
+    try { await invoke("set_proxy", { url }); localStorage.setItem(KEY, url); setErr(""); setOpen(false); }
+    catch (e) { setErr(String(e)); }
+  };
   const btn = "w-11 h-full grid place-items-center text-zinc-400 hover:bg-zinc-700 hover:text-zinc-100";
   return (
     <div data-tauri-drag-region class="h-8 shrink-0 flex items-center bg-zinc-950 select-none">
       <span data-tauri-drag-region class="flex-1 pl-3 text-xs text-zinc-400">PulseRequest</span>
+      <div class="relative h-full">
+        <button class="px-3 h-full text-xs text-zinc-400 hover:bg-zinc-700 hover:text-zinc-100" title="Proxy-Einstellung"
+          classList={{ "text-emerald-400": !!saved() }} onClick={() => setOpen(!open())}>Proxy</button>
+        {open() && <div class="absolute right-0 top-8 z-50 w-80 bg-zinc-900 border border-zinc-700 rounded p-3 space-y-2 text-xs">
+          <input class="w-full" placeholder="http://proxy:8080 (leer = Systemeinstellung)" value={saved()}
+            onKeyDown={(e) => e.key === "Enter" && setProxy(e.currentTarget.value)} onChange={(e) => setProxy(e.currentTarget.value)} />
+          <p class="text-zinc-500">Enter übernimmt. Gilt für alle Requests; leert den Cookie-Jar.</p>
+          {err() && <p class="text-red-400">{err()}</p>}
+        </div>}
+      </div>
       <button class={btn} title="Minimieren" onClick={() => win.minimize()}>
         <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" /></svg>
       </button>
