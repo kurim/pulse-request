@@ -6,6 +6,15 @@ use std::time::{Duration, Instant};
 
 pub type Client = reqwest::Client;
 
+/// Client with an in-memory cookie jar: Set-Cookie of one response is sent on later requests.
+/// Build a new one to empty the jar.
+pub fn client() -> Client {
+    reqwest::Client::builder()
+        .cookie_store(true)
+        .build()
+        .expect("client")
+}
+
 /// Resolves variables and sends the request. Pass a shared `Client` to reuse connections.
 pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Response> {
     let req = resolve(req, vars);
