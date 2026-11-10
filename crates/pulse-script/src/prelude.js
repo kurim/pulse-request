@@ -67,7 +67,18 @@ const pm = {
   },
   expect: (v) => __expect(v),
   environment: __vars(__s.environment),
-  variables: __vars(__s.variables),
+  globals: __vars(__s.globals),
+  collectionVariables: __vars(__s.collection),
+  // set() writes to the local layer; get() resolves local > environment > collection > folders > globals
+  variables: ((l) => {
+    const chain = () => [__s.variables, __s.environment, __s.collection, __s.scope, __s.globals];
+    return {
+      ...l,
+      get: (k) => (chain().find((m) => k in m) || {})[k],
+      has: (k) => chain().some((m) => k in m),
+      toObject: () => Object.assign({}, ...chain().reverse()),
+    };
+  })(__vars(__s.variables)),
   request: {
     get url() { return __s.url; },
     set url(v) { __s.url = String(v); },
@@ -98,4 +109,4 @@ if (__s.response) {
     }, be: { get ok() { __expect(r.status).to.be.at.least(200); __expect(r.status).to.be.below(300); } } },
   };
 }
-const __state = () => JSON.stringify({ environment: __s.environment, variables: __s.variables, headers: __s.headers, url: __s.url, logs: __logs, tests: __tests });
+const __state = () => JSON.stringify({ globals: __s.globals, collection: __s.collection, environment: __s.environment, variables: __s.variables, headers: __s.headers, url: __s.url, logs: __logs, tests: __tests });

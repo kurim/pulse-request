@@ -143,3 +143,22 @@ fn pm_test_and_expect_record_results() {
     assert_eq!(o.tests[1].error, "expected 1 to equal 2");
     assert_eq!(o.tests[2].error, "boom");
 }
+
+#[test]
+fn globals_collection_and_scope_variables() {
+    let mut s = state();
+    s.globals.insert("g".into(), "G".into());
+    s.collection.insert("c".into(), "C".into());
+    s.scope.insert("f".into(), "F".into());
+    s.scope.insert("c".into(), "shadowed".into());
+    let o = run(
+        r#"pm.globals.set("g2", pm.globals.get("g") + 1); pm.collectionVariables.set("c2", "x");
+           pm.variables.set("l", [pm.variables.get("g"), pm.variables.get("c"), pm.variables.get("f"),
+             pm.variables.get("TOKEN"), pm.variables.get("c2"), String(pm.variables.has("nope"))].join(","));"#,
+        s,
+    )
+    .unwrap();
+    assert_eq!(o.state.globals["g2"], "G1");
+    assert_eq!(o.state.collection["c2"], "x");
+    assert_eq!(o.state.variables["l"], "G,C,F,abc,x,false");
+}

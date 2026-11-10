@@ -2,14 +2,37 @@ import { createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
 import KvTable from "./KvTable";
 import { cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
-import { METHOD_COLOR, METHODS, type Auth, type Body, type Method, type RawKind } from "./types";
+import { METHOD_COLOR, METHODS, type Auth, type KeyValue, type Body, type Method, type RawKind } from "./types";
 
+/** The URL field shows `base?enabled=params`; typing in it rewrites the enabled rows (disabled rows stay). */
+const query = (rows: KeyValue[]) => rows.filter((r) => r.enabled && r.key).map((r) => (r.value ? `${r.key}=${r.value}` : r.key)).join("&");
+const parseQuery = (q: string, old: KeyValue[]): KeyValue[] => {
+  const prev = old.filter((r) => r.enabled);
+  const rows = q.split("&").filter(Boolean).map((p, i) => {
+    const [k, ...v] = p.split("=");
+    return { ...(prev[i]?.key === k ? prev[i] : {}), key: k, value: v.join("="), enabled: true } as KeyValue;
+  });
+  return [...rows, ...old.filter((r) => !r.enabled)];
+};
 const TABS = ["Params", "Auth", "Headers", "Body", "Pre-request Script", "Tests", "Docs"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function RequestPanel() {
   const [tab, setTab] = createSignal<Tab>("Params");
   const req = () => currentRequest()!;
+  const q = () => query(req().params);
+  // Keep the exact text being typed (e.g. a trailing "a=") while it still maps to the same params.
+  const [typed, setTyped] = createSignal("");
+  const shownUrl = () => {
+    const [base, ...rest] = typed().split("?");
+    if (typed() && base === req().url && query(parseQuery(rest.join("?"), req().params)) === q()) return typed();
+    return q() ? `${req().url}?${q()}` : req().url;
+  };
+  const onUrl = (v: string) => (setTyped(v), updateRequest((r) => {
+    const [base, ...rest] = v.split("?");
+    r.url = base;
+    if (rest.length || q()) r.params = parseQuery(rest.join("?"), r.params);
+  }));
   const busy = () => !!sending[key(selected()!)];
   const count = (t: Tab) =>
     t === "Params" ? req().params.filter((x) => x.enabled && x.key).length
@@ -27,8 +50,8 @@ export default function RequestPanel() {
         <div class="flex-1 h-8 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 focus-within:border-emerald-500">
           {/* re-mounted on request / env change so {{var}} colours refresh */}
           <For each={[key(selected()!)]}>{() =>
-            <CodeEditor singleLine value={req().url} vars={knownVars} placeholder="{{baseUrl}}/v1/resource"
-              onChange={(v) => updateRequest((r) => (r.url = v))} onEnter={send} />}
+            <CodeEditor singleLine value={shownUrl()} vars={knownVars} placeholder="{{baseUrl}}/v1/resource"
+              onChange={onUrl} onEnter={send} />}
           </For>
         </div>
         <Show when={busy()} fallback={

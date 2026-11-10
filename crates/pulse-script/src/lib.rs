@@ -47,6 +47,12 @@ pub struct TestResult {
 #[derive(Debug, Clone, Default)]
 pub struct ScriptState {
     pub environment: HashMap<String, String>,
+    /// pm.globals (workspace-wide).
+    pub globals: HashMap<String, String>,
+    /// pm.collectionVariables (root scope of the collection).
+    pub collection: HashMap<String, String>,
+    /// Variables of all collection/folder scopes, read-only for pm.variables.
+    pub scope: HashMap<String, String>,
     pub variables: HashMap<String, String>,
     pub url: String,
     pub method: String,
@@ -58,6 +64,9 @@ impl ScriptState {
     pub fn new(req: &Request, environment: HashMap<String, String>) -> Self {
         Self {
             environment,
+            globals: HashMap::new(),
+            collection: HashMap::new(),
+            scope: HashMap::new(),
             variables: HashMap::new(),
             url: req.url.clone(),
             method: req.method.as_str().to_string(),
@@ -89,6 +98,8 @@ struct Hdr {
 #[derive(Deserialize)]
 struct Out {
     environment: HashMap<String, String>,
+    globals: HashMap<String, String>,
+    collection: HashMap<String, String>,
     variables: HashMap<String, String>,
     headers: Vec<Hdr>,
     url: String,
@@ -175,6 +186,9 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
 
     let init = serde_json::json!({
         "environment": state.environment,
+        "globals": state.globals,
+        "collection": state.collection,
+        "scope": state.scope,
         "variables": state.variables,
         "url": state.url,
         "method": state.method,
@@ -203,6 +217,9 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
     Ok(ScriptOutput {
         state: ScriptState {
             environment: o.environment,
+            globals: o.globals,
+            collection: o.collection,
+            scope: state.scope,
             variables: o.variables,
             url: o.url,
             method: state.method,

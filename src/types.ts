@@ -41,6 +41,8 @@ export interface SendResult {
   size: number; time_ms: number; logs: { level: string; message: string }[];
   tests: { name: string; passed: boolean; error: string }[];
   environment: Record<string, string>;
+  globals: Record<string, string>;
+  collection_variables: Record<string, string>;
 }
 
 export const METHOD_COLOR: Record<Method, string> = {
