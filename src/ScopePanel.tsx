@@ -1,7 +1,7 @@
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import KvTable from "./KvTable";
 import { AuthEditor, Script } from "./RequestPanel";
-import { GLOBALS, nodeAt, openTab, renameItem, replies, sendAt, setReplies, updateScope, ws, type Path } from "./store";
+import { GLOBALS, nodeAt, openTab, renameItem, sendAt, updateScope, ws, type Path, type Reply } from "./store";
 import type { Item } from "./types";
 
 const TABS = ["Overview", "Authorization", "Scripts", "Variables", "Runs"] as const;
@@ -82,31 +82,64 @@ export default function ScopePanel(p: { path: Path }) {
   );
 }
 
-type Row = { name: string; path: Path };
+type Row = { name: string; path: Path; iter?: number };
+
+/** CSV (header row, `,` or `;`, "quoted" cells) or a JSON array of objects -> one record per iteration. */
+export function parseData(text: string): Record<string, string>[] {
+  const t = text.replace(/^\uFEFF/, "").trim();
+  if (t.startsWith("[")) return (JSON.parse(t) as Record<string, unknown>[]).map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)])));
+  const sep = t.split("\n", 1)[0].includes(";") ? ";" : ",";
+  const rows = t.split(/\r?\n/).filter(Boolean).map((l) => (l.match(new RegExp(`("([^"]|"")*"|[^${sep}]*)(${sep}|$)`, "g")) ?? []).map((c) => c.replace(new RegExp(`${sep}$`), "").replace(/^"|"$/g, "").replace(/""/g, '"')));
+  const [head, ...rest] = rows;
+  return rest.map((r) => Object.fromEntries(head.flatMap((h, i) => (h.trim() ? [[h.trim(), r[i] ?? ""]] : []))));
+}
 
 /** Runs all requests below this node one after another. */
 function Runs(p: { requests: () => Row[] }) {
   const [running, setRunning] = createSignal(false);
   const [started, setStarted] = createSignal<Row[]>([]);
+  const [iters, setIters] = createSignal(1);
+  const [data, setData] = createSignal<Record<string, string>[]>([]);
+  const [dataName, setDataName] = createSignal("");
+  const [err, setErr] = createSignal("");
+  const loadData = async (f?: File) => {
+    try { if (!f) return; setData(parseData(await f.text())); setDataName(f.name); setErr(""); }
+    catch (e) { setData([]); setDataName(""); setErr(`Datendatei: ${e}`); }
+  };
+  const count = () => (data().length || iters());
+  // results are kept per iteration, since `replies` holds only the latest result of each request
+  const [results, setResults] = createSignal<Record<string, Reply | undefined>>({});
   const run = async () => {
     setRunning(true);
     setStarted([]);
-    for (const r of p.requests()) {
-      setReplies(r.path.join("."), undefined as never); // drop the previous run's result
-      setStarted((s) => [...s, r]);
-      await sendAt(r.path); // result lands in `replies`
+    setResults({});
+    for (let i = 0; i < count(); i++) {
+      for (const r of p.requests()) {
+        const row = { ...r, iter: i + 1 };
+        setStarted((s) => [...s, row]);
+        const res = await sendAt(r.path, data()[i]);
+        setResults((m) => ({ ...m, [`${r.path.join(".")}#${i}`]: res }));
+      }
     }
     setRunning(false);
   };
-  const reply = (r: Row) => replies[r.path.join(".")];
+  const reply = (r: Row) => results()[`${r.path.join(".")}#${(r.iter ?? 1) - 1}`];
   const tests = (r: Row) => { const x = reply(r); return x && "ok" in x ? x.ok.tests : []; };
   const all = () => started().flatMap(tests);
   const failedReqs = () => started().filter((r) => { const x = reply(r); return !!x && ("error" in x || x.ok.status >= 400 || tests(r).some((t) => !t.passed)); }).length;
   return (
     <div class="p-4 space-y-3">
+      <div class="flex items-center gap-3 text-xs text-zinc-400">
+        <label>Iterationen <input type="number" min="1" class="w-16" value={count()} disabled={data().length > 0 || running()}
+          onInput={(e) => setIters(Math.max(1, +e.currentTarget.value || 1))} /></label>
+        <label class="underline cursor-pointer hover:text-white">{dataName() ? `Daten: ${dataName()} (${data().length} Zeilen)` : "Datendatei (CSV/JSON) …"}
+          <input type="file" accept=".csv,.json" class="hidden" onChange={(e) => loadData(e.currentTarget.files?.[0])} /></label>
+        <Show when={dataName()}><button class="hover:text-white" onClick={() => (setData([]), setDataName(""))}>×</button></Show>
+      </div>
+      <Show when={err()}><p class="text-xs text-red-400">{err()}</p></Show>
       <button class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold rounded px-4 py-1.5"
         disabled={running() || !p.requests().length} onClick={run}>
-        {running() ? "Läuft …" : `Alle ${p.requests().length} Requests ausführen`}
+        {running() ? "Läuft …" : `Alle ${p.requests().length} Requests ausführen${count() > 1 ? ` × ${count()}` : ""}`}
       </button>
       <Show when={started().length > 0}>
         <p class="text-xs" classList={{ "text-zinc-400": !running() && failedReqs() === 0 }}>
@@ -117,7 +150,7 @@ function Runs(p: { requests: () => Row[] }) {
         <tbody>
           <For each={started()}>{(r) => (<>
             <tr class="border-t border-zinc-800 cursor-pointer hover:bg-zinc-800/60" onClick={() => openTab(r.path)}>
-              <td class="py-1 pr-3">{r.name}</td>
+              <td class="py-1 pr-3">{r.name}{count() > 1 && <span class="text-zinc-500"> #{r.iter}</span>}</td>
               <Show when={reply(r)} fallback={<td class="text-zinc-500" colSpan={3}>…</td>}>{(rep) => (
                 <Show when={"ok" in rep() ? (rep() as any).ok : undefined} fallback={<td class="text-red-400" colSpan={3}>{(rep() as any).error}</td>}>
                   {(ok) => (<>
