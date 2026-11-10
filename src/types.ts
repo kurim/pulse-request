@@ -2,7 +2,7 @@
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 export const METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 
-export interface KeyValue { key: string; value: string; enabled: boolean; description?: string }
+export interface KeyValue { key: string; value: string; enabled: boolean; description?: string; kind?: "text" | "file" | "secret" }
 export interface FormField { key: string; value: { type: "text"; value: string } | { type: "file"; value: string }; enabled: boolean }
 export type RawKind = "text" | "json" | "xml";
 

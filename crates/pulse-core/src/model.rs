@@ -41,6 +41,26 @@ pub struct KeyValue {
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Only used by environment variables; everything else stays `Text`.
+    #[serde(default, skip_serializing_if = "VarKind::is_text")]
+    pub kind: VarKind,
+}
+
+/// `File`: `value` is a path whose content is read when a request is sent.
+/// `Secret`: `value` lives in the OS keychain, never in the workspace files.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VarKind {
+    #[default]
+    Text,
+    File,
+    Secret,
+}
+
+impl VarKind {
+    fn is_text(&self) -> bool {
+        *self == VarKind::Text
+    }
 }
 
 impl KeyValue {
@@ -50,6 +70,7 @@ impl KeyValue {
             value: value.into(),
             enabled: true,
             description: String::new(),
+            kind: VarKind::Text,
         }
     }
 }

@@ -1,4 +1,5 @@
 //! Tauri shell: thin IPC layer over pulse-core (HTTP, storage) and pulse-script.
+mod secrets;
 use pulse_core::{
     inherit_from, storage, vars, Client, Collection, Environment, Item, KeyValue, Method, Request,
     Scope,
@@ -69,10 +70,11 @@ fn sample() -> (Collection, Vec<Environment>) {
 fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
     let dir = &app.dir;
     let (collection, environments) = match storage::load_collection(dir) {
-        Ok(c) => (
-            c,
-            storage::load_environments(dir).map_err(|e| e.to_string())?,
-        ),
+        Ok(c) => (c, {
+            let mut e = storage::load_environments(dir).map_err(|e| e.to_string())?;
+            secrets::fill(dir, &mut e);
+            e
+        }),
         Err(_) if !dir.join("collection.json").exists() => {
             let (c, e) = sample();
             storage::save_collection(dir, &c).map_err(|e| e.to_string())?;
@@ -167,7 +169,8 @@ fn save_request(app: State<'_, App>, path: Vec<usize>, request: Request) -> Resu
 
 #[tauri::command]
 fn save_environments(app: State<'_, App>, environments: Vec<Environment>) -> Result<(), String> {
-    storage::save_environments(&app.dir, &environments).map_err(|e| e.to_string())
+    let safe = secrets::store(&app.dir, &environments)?;
+    storage::save_environments(&app.dir, &safe).map_err(|e| e.to_string())
 }
 
 /// Runs one script off the async runtime (QuickJS is synchronous).
@@ -243,9 +246,10 @@ async fn send_request(
     app: State<'_, App>,
     id: String,
     request: Request,
-    environment: Vec<KeyValue>,
+    mut environment: Vec<KeyValue>,
     scopes: Vec<Scope>,
 ) -> Result<SendResult, String> {
+    secrets::read_files(&app.dir, &mut environment)?;
     let task = tauri::async_runtime::spawn(flow(app.client.clone(), request, environment, scopes));
     app.running
         .lock()
