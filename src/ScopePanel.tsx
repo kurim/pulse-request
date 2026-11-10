@@ -99,26 +99,39 @@ function Runs(p: { requests: () => Row[] }) {
     setRunning(false);
   };
   const reply = (r: Row) => replies[r.path.join(".")];
+  const tests = (r: Row) => { const x = reply(r); return x && "ok" in x ? x.ok.tests : []; };
+  const all = () => started().flatMap(tests);
+  const failedReqs = () => started().filter((r) => { const x = reply(r); return !!x && ("error" in x || x.ok.status >= 400 || tests(r).some((t) => !t.passed)); }).length;
   return (
     <div class="p-4 space-y-3">
       <button class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold rounded px-4 py-1.5"
         disabled={running() || !p.requests().length} onClick={run}>
         {running() ? "Läuft …" : `Alle ${p.requests().length} Requests ausführen`}
       </button>
+      <Show when={started().length > 0}>
+        <p class="text-xs" classList={{ "text-zinc-400": !running() && failedReqs() === 0 }}>
+          {started().length} Requests, {failedReqs()} mit Fehlern · {all().filter((t) => t.passed).length}/{all().length} Tests bestanden
+        </p>
+      </Show>
       <table class="w-full text-xs">
         <tbody>
-          <For each={started()}>{(r) => (
+          <For each={started()}>{(r) => (<>
             <tr class="border-t border-zinc-800 cursor-pointer hover:bg-zinc-800/60" onClick={() => openTab(r.path)}>
               <td class="py-1 pr-3">{r.name}</td>
-              <Show when={reply(r)} fallback={<td class="text-zinc-500" colSpan={2}>…</td>}>{(rep) => (
-                <Show when={"ok" in rep() ? (rep() as any).ok : undefined} fallback={<td class="text-red-400" colSpan={2}>{(rep() as any).error}</td>}>
+              <Show when={reply(r)} fallback={<td class="text-zinc-500" colSpan={3}>…</td>}>{(rep) => (
+                <Show when={"ok" in rep() ? (rep() as any).ok : undefined} fallback={<td class="text-red-400" colSpan={3}>{(rep() as any).error}</td>}>
                   {(ok) => (<>
                     <td class={ok().status < 400 ? "text-emerald-400" : "text-red-400"}>{ok().status} {ok().status_text}</td>
+                    <td class="text-zinc-400">{ok().tests.length > 0 && <span classList={{ "text-emerald-400": ok().tests.every((t: { passed: boolean }) => t.passed), "text-red-400": ok().tests.some((t: { passed: boolean }) => !t.passed) }}>
+                      {ok().tests.filter((t: { passed: boolean }) => t.passed).length}/{ok().tests.length} Tests</span>}</td>
                     <td class="text-zinc-400 text-right">{ok().time_ms} ms</td>
                   </>)}
                 </Show>)}
               </Show>
-            </tr>)}
+            </tr>
+            <For each={tests(r).filter((t) => !t.passed)}>{(t) =>
+              <tr><td colSpan={4} class="pl-4 pb-1 text-red-400 font-mono">✗ {t.name}<span class="text-zinc-400"> – {t.error}</span></td></tr>}</For>
+          </>)}
           </For>
         </tbody>
       </table>
