@@ -40,14 +40,14 @@ function Node(p: { item: Item; path: Path; depth: number }) {
 
 function ShareMenu() {
   const [open, setOpen] = createSignal(false);
-  const item = "block w-full text-left px-3 py-1 hover:bg-zinc-700 whitespace-nowrap normal-case tracking-normal text-zinc-200";
+  const item = "block w-full text-left px-3 py-1 hover:bg-zinc-700 normal-case tracking-normal text-zinc-200";
   const run = (f: () => unknown) => () => { setOpen(false); f(); };
   return (
-    <span class="relative">
+    <span>
       <button title="Import / Export" class="hover:text-white" onClick={() => setOpen(!open())}>⇅</button>
       <Show when={open()}>
-        <div class="absolute right-0 top-6 z-10 bg-zinc-800 border border-zinc-700 rounded shadow-lg py-1 text-xs">
-          <button class={item} onClick={run(importFile)}>Importieren … (OpenAPI / .pulse.json)</button>
+        <div class="absolute left-2 right-2 top-9 z-10 bg-zinc-800 border border-zinc-700 rounded shadow-lg py-1 text-xs">
+          <button class={item} onClick={run(importFile)}>Importieren (OpenAPI, Postman, .pulse.json)</button>
           <button class={item} onClick={run(() => exportBundle(false))}>Export: Collection (.pulse.json)</button>
           <button class={item} onClick={run(() => exportBundle(true))}>Export: Collection + Environments</button>
           <button class={item} onClick={run(() => exportOpenApi(true))}>Export: OpenAPI YAML</button>
@@ -61,7 +61,7 @@ function ShareMenu() {
 export default function Sidebar() {
   const head = "flex items-center justify-between px-3 py-2 text-xs uppercase tracking-wide text-zinc-500";
   return (
-    <aside class="w-64 shrink-0 border-r border-zinc-800 flex flex-col bg-zinc-900/60">
+    <aside class="relative w-64 shrink-0 border-r border-zinc-800 flex flex-col bg-zinc-900/60">
       <div class={head}>
         <span>Collections</span>
         <span class="flex gap-2 text-sm">

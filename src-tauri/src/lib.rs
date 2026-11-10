@@ -89,15 +89,22 @@ fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
 #[derive(Serialize)]
 struct Imported {
     collection: Collection,
-    environment: Environment,
+    environment: Option<Environment>,
 }
 
 #[tauri::command]
-fn import_openapi(text: String) -> Result<Imported, String> {
+fn import_spec(text: String) -> Result<Imported, String> {
+    // Postman collections and OpenAPI specs are told apart by their shape.
+    if let Ok(p) = pulse_core::postman::import(&text) {
+        return Ok(Imported {
+            collection: p.collection,
+            environment: p.environment,
+        });
+    }
     let i = pulse_core::openapi::import(&text).map_err(|e| e.to_string())?;
     Ok(Imported {
         collection: i.collection,
-        environment: i.environment,
+        environment: Some(i.environment),
     })
 }
 
@@ -232,7 +239,7 @@ pub fn run() {
             load_workspace,
             save_collection,
             save_environments,
-            import_openapi,
+            import_spec,
             export_openapi,
             send_request,
             cancel_request

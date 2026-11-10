@@ -265,7 +265,7 @@ export function download(name: string, text: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Imports a PulseRequest bundle (.json) or an OpenAPI 3.x spec (.json/.yaml). */
+/** Imports a PulseRequest bundle, a Postman v2.1 collection (.json) or an OpenAPI 3.x spec (.json/.yaml). */
 export async function importFile() {
   const text = await pickFile(".json,.yaml,.yml");
   if (!text) return;
@@ -274,8 +274,8 @@ export async function importFile() {
     try { bundle = JSON.parse(text); } catch { /* YAML */ }
     if (bundle?.[BUNDLE]) merge(bundle.collection, bundle.environments ?? []);
     else {
-      const r = await invoke<{ collection: Collection; environment: Environment }>("import_openapi", { text });
-      merge(r.collection, [r.environment]);
+      const r = await invoke<{ collection: Collection; environment: Environment | null }>("import_spec", { text });
+      merge(r.collection, r.environment ? [r.environment] : []);
     }
     setLoadError("");
   } catch (e) {
