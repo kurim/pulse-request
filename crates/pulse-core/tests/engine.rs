@@ -415,3 +415,42 @@ async fn oauth2_authorization_code_with_pkce_and_refresh() {
         seen[1]
     );
 }
+
+#[tokio::test]
+async fn default_headers_sent_and_can_be_switched_off() {
+    let (base, h) = serve(OK).await;
+    let mut req = Request::new("t", Method::Post, format!("{base}/x"));
+    req.body = Body::Raw {
+        kind: RawKind::Json,
+        content: "{}".into(),
+    };
+    req.disabled_defaults = vec!["user-agent".into(), "content-type".into()];
+    execute(&Client::new(), &req, &HashMap::new())
+        .await
+        .unwrap();
+    let raw = h.await.unwrap().to_lowercase();
+    assert!(
+        raw.contains("accept: */*") && raw.contains("cache-control: no-cache"),
+        "{raw}"
+    );
+    assert!(
+        !raw.contains("user-agent") && !raw.contains("content-type"),
+        "{raw}"
+    );
+
+    let (base, h) = serve(OK).await;
+    let mut req = Request::new("t", Method::Post, format!("{base}/x"));
+    req.body = Body::UrlEncoded {
+        fields: vec![KeyValue::new("a", "b c")],
+    };
+    execute(&Client::new(), &req, &HashMap::new())
+        .await
+        .unwrap();
+    let raw = h.await.unwrap().to_lowercase();
+    assert!(
+        raw.contains("pulserequest/")
+            && raw.contains("application/x-www-form-urlencoded")
+            && raw.ends_with("a=b+c"),
+        "{raw}"
+    );
+}

@@ -1,5 +1,6 @@
 import { migrate } from "./migrate";
-import { createSignal, For, Match, Show, Switch } from "solid-js";
+import { invoke } from "@tauri-apps/api/core";
+import { createResource, createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
 import KvTable from "./KvTable";
 import { authorize, cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
@@ -77,6 +78,7 @@ export default function RequestPanel() {
           </Match>
           <Match when={tab() === "Headers"}>
             <KvTable suggestHeaders description rows={req().headers} onChange={(rows) => updateRequest((r) => (r.headers = rows))} />
+            <DefaultHeaders />
           </Match>
           <Match when={tab() === "Auth"}><AuthTab /></Match>
           <Match when={tab() === "Body"}><BodyTab /></Match>
@@ -253,3 +255,34 @@ function BodyTab() {
     </div>
   );
 }
+
+interface DefaultHeader { name: string; value: string; locked: boolean }
+
+/** Auto-generated headers (Postman-style): shown read-only, switchable; Content-Type follows the Body tab. */
+const DefaultHeaders = () => {
+  const req = () => currentRequest()!;
+  const b = () => req().body;
+  const [defaults] = createResource(() => b().type + ((b() as any).kind ?? ""), () => invoke<DefaultHeader[]>("default_headers", { body: b() }));
+  const off = (n: string) => req().disabled_defaults?.includes(n.toLowerCase()) ?? false;
+  const overridden = (n: string) => req().headers.some((h) => h.enabled && h.key.toLowerCase() === n.toLowerCase());
+  const toggle = (n: string, on: boolean) => updateRequest((r) => {
+    const rest = (r.disabled_defaults ?? []).filter((x) => x !== n.toLowerCase());
+    r.disabled_defaults = on ? rest : [...rest, n.toLowerCase()];
+  });
+  return (
+    <div class="text-xs mt-3 border-t border-zinc-800">
+      <div class="px-2 py-1.5 text-zinc-500" title="Diese Header erzeugt PulseRequest automatisch. Abgewählte werden nicht gesendet; ein eigener Header mit gleichem Namen ersetzt sie.">
+        Automatisch erzeugt ⓘ
+      </div>
+      <For each={defaults() ?? []}>{(d) => (
+        <div class="grid gap-x-1 items-center px-1 py-1 border-t border-zinc-800 text-zinc-400" style={{ "grid-template-columns": "20px 1fr 2fr" }}
+          classList={{ "opacity-50": !d.locked && (off(d.name) || overridden(d.name)) }}>
+          <input type="checkbox" class="!p-0 accent-emerald-500" checked={d.locked || (!off(d.name) && !overridden(d.name))}
+            disabled={d.locked || overridden(d.name)} title={d.locked ? "Wird vom HTTP-Stack immer gesetzt" : overridden(d.name) ? "Durch eigenen Header ersetzt" : ""}
+            onChange={(e) => toggle(d.name, e.currentTarget.checked)} />
+          <span class="px-2">{d.name}</span>
+          <span class="px-2 truncate" classList={{ italic: d.value.startsWith("<") }}>{d.value}</span>
+        </div>)}</For>
+    </div>
+  );
+};

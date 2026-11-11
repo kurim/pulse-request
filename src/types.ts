@@ -27,6 +27,8 @@ export interface Request {
   params: KeyValue[]; headers: KeyValue[]; body: Body; auth: Auth;
   pre_script: string; post_script: string; description?: string;
   timeout_secs?: number;
+  /** Lowercase names of auto-generated headers the user switched off. */
+  disabled_defaults?: string[];
 }
 /** What a collection or folder passes down to everything below it. */
 export interface Scope { description: string; auth: Auth; pre_script: string; post_script: string; variables: KeyValue[]; environment?: string }

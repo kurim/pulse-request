@@ -45,6 +45,9 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
     for h in req.headers.iter().filter(|h| h.enabled) {
         rb = rb.header(h.key.as_str(), h.value.as_str());
     }
+    for (k, v) in applied_defaults(&req) {
+        rb = rb.header(k, v);
+    }
 
     rb = match &req.body {
         Body::None => rb,
@@ -73,11 +76,12 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
                 .filter(|f| f.enabled)
                 .map(|f| (&f.key, &f.value))
                 .collect();
-            rb.form(&pairs)
+            // Encoded by hand: `rb.form()` would force its own Content-Type even when the user switched it off.
+            let mut enc = reqwest::Url::parse("http://x").expect("static url");
+            enc.query_pairs_mut().extend_pairs(pairs);
+            rb.body(enc.query().unwrap_or("").to_string())
         }
-        Body::Raw { kind, content } => rb
-            .header_if_missing(&req, "content-type", kind.content_type())
-            .body(content.clone()),
+        Body::Raw { content, .. } => rb.body(content.clone()),
         Body::Binary { path } => rb.body(std::fs::read(path)?),
         Body::Graphql { query, variables } => {
             let vars = if variables.trim().is_empty() {
@@ -85,7 +89,9 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
             } else {
                 serde_json::from_str(variables)?
             };
-            rb.json(&serde_json::json!({ "query": query, "variables": vars }))
+            rb.body(serde_json::to_vec(
+                &serde_json::json!({ "query": query, "variables": vars }),
+            )?)
         }
     };
 
@@ -112,21 +118,66 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
     })
 }
 
-/// Sets a default header only when the user has not set one themselves.
-trait HeaderIfMissing: Sized {
-    fn header_if_missing(self, req: &Request, name: &str, value: &str) -> Self;
+const CALCULATED: &str = "<calculated when request is sent>";
+
+/// An auto-generated header PulseRequest adds unless the user switches it off or sets their own.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+pub struct DefaultHeader {
+    pub name: String,
+    pub value: String,
+    /// Always sent by the HTTP stack; shown for information, cannot be switched off.
+    pub locked: bool,
 }
 
-impl HeaderIfMissing for reqwest::RequestBuilder {
-    fn header_if_missing(self, req: &Request, name: &str, value: &str) -> Self {
-        if req
-            .headers
-            .iter()
-            .any(|h| h.enabled && h.key.eq_ignore_ascii_case(name))
-        {
-            self
-        } else {
-            self.header(name, value)
+/// The default headers for a request with this body, in display order.
+pub fn default_headers(body: &Body) -> Vec<DefaultHeader> {
+    let h = |name: &str, value: &str, locked| DefaultHeader {
+        name: name.into(),
+        value: value.into(),
+        locked,
+    };
+    let mut v = vec![];
+    match body {
+        Body::None => {}
+        _ => {
+            let (ct, locked) = match body {
+                Body::Raw { kind, .. } => (kind.content_type().to_string(), false),
+                Body::UrlEncoded { .. } => ("application/x-www-form-urlencoded".into(), false),
+                Body::Graphql { .. } => ("application/json".into(), false),
+                Body::Binary { .. } => ("application/octet-stream".into(), false),
+                _ => (format!("multipart/form-data; boundary={CALCULATED}"), true),
+            };
+            v.push(h("Content-Type", &ct, locked));
+            v.push(h("Content-Length", CALCULATED, true));
         }
     }
+    v.push(h("Host", CALCULATED, true));
+    v.push(h(
+        "User-Agent",
+        concat!("PulseRequest/", env!("CARGO_PKG_VERSION")),
+        false,
+    ));
+    v.push(h("Accept", "*/*", false));
+    v.push(h("Connection", "keep-alive", false));
+    v.push(h("Cache-Control", "no-cache", false));
+    v
+}
+
+/// Defaults that are actually sent: not locked, not switched off, not overridden by an enabled user header.
+pub fn applied_defaults(req: &Request) -> Vec<(String, String)> {
+    default_headers(&req.body)
+        .into_iter()
+        .filter(|d| {
+            !d.locked
+                && !req
+                    .disabled_defaults
+                    .iter()
+                    .any(|x| x.eq_ignore_ascii_case(&d.name))
+                && !req
+                    .headers
+                    .iter()
+                    .any(|h| h.enabled && h.key.eq_ignore_ascii_case(&d.name))
+        })
+        .map(|d| (d.name, d.value))
+        .collect()
 }
