@@ -1,4 +1,4 @@
-import { createEffect, createRoot, createSignal } from "solid-js";
+import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import { invoke } from "@tauri-apps/api/core";
 import type { Auth, Collection, Environment, Item, KeyValue, Request, Scope, SendResult, Workspace } from "./types";
@@ -300,14 +300,14 @@ createRoot(() => {
   // Every tab switch re-applies the bound environment, so a manual deselect/switch lasts only until the next tab.
   // Entering a collection without a binding deactivates only when coming from a bound one.
   let lastOwner: string | undefined;
-  createEffect(() => {
+  createEffect(on(() => [loaded(), selected()], () => { // only tab switches trigger it, not env edits
     if (!loaded()) return;
     const b = boundEnv(selected());
     const prev = lastOwner;
     lastOwner = b?.owner;
     if (b) setEnvName(b.env);
     else if (prev) setEnvName("");
-  });
+  }));
   autosaveCollection();
   autosave(() => ws.environments, "save_environments", "environments");
 });
