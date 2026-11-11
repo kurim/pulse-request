@@ -1,10 +1,89 @@
 import { onCleanup, onMount, createEffect } from "solid-js";
 import { EditorState, Compartment, type Extension } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, placeholder, Decoration, MatchDecorator, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
+import { EditorView, keymap, lineNumbers, placeholder, Decoration, hoverTooltip, MatchDecorator, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
 import { javascript } from "@codemirror/lang-javascript";
 import { oneDark } from "@codemirror/theme-one-dark";
+
+// Hover docs for the script API: path (without the pm/pr/postman root) -> [signature, description].
+const V = "(key: string)", VS = "(key: string, value: any)";
+const API: Record<string, [string, string]> = {
+  test: ["(name: string, fn: () => void): void", "Defines a test; a thrown error marks it failed."],
+  expect: ["(value: any): Assertion", "Chai-style assertion, e.g. pm.expect(x).to.equal(1)."],
+  ...Object.fromEntries(["environment", "globals", "collectionVariables", "variables"].flatMap((o) => [
+    [`${o}.get`, [`${V}: any`, `Reads a variable from ${o}.`]],
+    [`${o}.set`, [`${VS}: void`, `Writes a variable to ${o}.`]],
+    [`${o}.unset`, [`${V}: void`, `Removes a variable from ${o}.`]],
+    [`${o}.has`, [`${V}: boolean`, `Whether the variable exists in ${o}.`]],
+    [`${o}.toObject`, ["(): object", `All variables of ${o} as an object.`]],
+  ])),
+  "request.url": ["(property) string", "Request URL; assignable."],
+  "request.method": ["(property) string", "HTTP method of the request."],
+  "request.headers": ["(property) HeaderList", "Request headers."],
+  "request.headers.get": ["(name: string): string | undefined", "Value of a request header (case-insensitive)."],
+  "request.headers.has": ["(name: string): boolean", "Whether the request header exists."],
+  "request.headers.add": ["(name: string, value: string): void", "Appends a request header."],
+  "request.headers.set": ["(name: string, value: string): void", "Replaces a request header."],
+  "request.headers.upsert": ["(header: { key: string; value: string }): void", "Replaces or adds a request header."],
+  "request.headers.remove": ["(name: string): void", "Removes a request header."],
+  "request.headers.toObject": ["(): object", "Request headers as an object."],
+  "response.code": ["(property) number", "HTTP status code."],
+  "response.status": ["(property) string", "HTTP status text."],
+  "response.responseTime": ["(property) number", "Response time in ms."],
+  "response.headers.get": ["(name: string): string | undefined", "Value of a response header (case-insensitive)."],
+  "response.text": ["(): string", "Response body as text."],
+  "response.json": ["(): any", "Response body parsed as JSON."],
+  "response.to.have.status": ["(code: number | string): void", "Asserts the status code or text."],
+  "response.to.have.header": ["(name: string): void", "Asserts that the response has a header."],
+  "response.to.be.ok": ["(property) assertion", "Asserts a 2xx status."],
+  "crypto.randomHex": ["(bytes: number): string", "Random bytes as hex."],
+  "crypto.randomBytes": ["(bytes: number): number[]", "Random bytes."],
+  "crypto.sha256": ["(data: string): string", "SHA-256 as hex."],
+  "crypto.sha256Base64": ["(data: string): string", "SHA-256 as Base64."],
+  "crypto.base64": ["(data: string): string", "Base64 encoding."],
+  "crypto.rsaSignSha256": ["(pem: string, data: string): string", "RSA-SHA256 signature (PKCS#1 v1.5, Base64) with a PEM private key."],
+};
+const GLOBALS: Record<string, [string, string]> = {
+  pm: ["(const) pm: PulseApi", "Script API (alias: pr)."],
+  pr: ["(const) pr: PulseApi", "Script API (alias of pm)."],
+  console: ["(const) console", "log, info, warn, error."],
+};
+for (const l of ["log", "info", "warn", "error"]) API[`console.${l}`] = ["(...args: any[]): void", "Writes to the console output."];
+
+const kind = (sig: string) => (sig.startsWith("(property)") || sig.startsWith("(const)") ? "" : "(method) ");
+function apiHover() {
+  return hoverTooltip((v, pos) => {
+    const line = v.state.doc.lineAt(pos);
+    const re = /[A-Za-z_$][\w$]*(?:\s*\.\s*[A-Za-z_$][\w$]*)*/g;
+    for (let m; (m = re.exec(line.text)); ) {
+      const from = line.from + m.index, parts = m[0].split(/\s*\.\s*/);
+      if (pos < from || pos > from + m[0].length) continue;
+      // Number of path segments up to and including the hovered one.
+      let end = from, n = 0;
+      for (const seg of parts) { end = v.state.doc.sliceString(end, line.to).indexOf(seg) + end + seg.length; n++; if (pos <= end) break; }
+      const path = parts.slice(0, n);
+      const root = path[0];
+      const hit = n === 1 ? GLOBALS[root] : root in GLOBALS || root === "postman" ? API[path.slice(1).join(".")] : undefined;
+      if (!hit) return null;
+      const name = path.join(".");
+      return {
+        pos: from, end, above: true,
+        create() {
+          const dom = document.createElement("div");
+          dom.className = "cm-api-hover";
+          const sig = document.createElement("code");
+          sig.textContent = n === 1 ? hit[0] : `${kind(hit[0])}${name}${hit[0]}`;
+          const d = document.createElement("div");
+          d.textContent = hit[1];
+          dom.append(sig, d);
+          return { dom };
+        },
+      };
+    }
+    return null;
+  });
+}
 
 export type Lang = "json" | "js" | "text";
 const langExt = (l: Lang): Extension => (l === "json" ? json() : l === "js" ? javascript() : []);
@@ -48,7 +127,7 @@ export default function CodeEditor(p: Props) {
 
   onMount(() => {
     const ext: Extension[] = [
-      oneDark, history(), lang.of(langExt(p.lang ?? "text")),
+      oneDark, history(), lang.of(langExt(p.lang ?? "text")), ...(p.lang === "js" ? [apiHover()] : []),
       keymap.of([
         ...(p.singleLine ? [{ key: "Enter", run: () => (p.onEnter?.(), true) }] : []),
         ...defaultKeymap, ...historyKeymap,

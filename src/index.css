@@ -27,3 +27,7 @@ body { @apply bg-zinc-900 text-zinc-200 text-sm antialiased; font-family: system
 .var-missing { color: #f87171; background: #7f1d1d55; border-radius: 3px; }
 input, select, textarea { @apply bg-zinc-800 border border-zinc-700 rounded px-2 py-1 outline-none focus:border-emerald-500; }
 button { @apply cursor-pointer; }
+
+.cm-api-hover { max-width: 420px; padding: 4px 8px; font-size: 12px; }
+.cm-api-hover code { display: block; font-family: ui-monospace, monospace; color: #B09BB8; white-space: pre-wrap; }
+.cm-api-hover div { margin-top: 2px; opacity: .8; }
