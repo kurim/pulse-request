@@ -1,7 +1,7 @@
 import { createEffect, createRoot, createSignal } from "solid-js";
 import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import { invoke } from "@tauri-apps/api/core";
-import type { Collection, Environment, Item, KeyValue, Request, Scope, SendResult, Workspace } from "./types";
+import type { Auth, Collection, Environment, Item, KeyValue, Request, Scope, SendResult, Workspace } from "./types";
 import { emptyScope, newRequest } from "./types";
 
 export type Path = number[];
@@ -296,6 +296,22 @@ createRoot(() => {
 // ---- sending -----------------------------------------------------------------
 
 export const send = () => sendAt(selected());
+
+/** OAuth authorization-code login ("Token holen"); returns a message for the UI. */
+export async function authorize(auth: Auth): Promise<string> {
+  const p = selected();
+  try {
+    await invoke("oauth_authorize", {
+      auth: clone(auth),
+      environment: clone(activeEnv()?.variables ?? []),
+      globals: clone(ws.environments.find((e) => e.name === GLOBALS)?.variables ?? []),
+      scopes: clone(p ? scopesFor(p) : []),
+    });
+    return "Token erhalten";
+  } catch (e) {
+    return String(e);
+  }
+}
 
 /** Sends the request at `p` (current tab by default) and stores the reply; returns it. */
 /** `data` = one runner iteration: its values act as variables for this call only. */

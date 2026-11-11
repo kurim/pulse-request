@@ -1,7 +1,7 @@
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
 import KvTable from "./KvTable";
-import { cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
+import { authorize, cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
 import { METHOD_COLOR, METHODS, type Auth, type KeyValue, type Body, type Method, type RawKind } from "./types";
 
 /** The URL field shows `base?enabled=params`; typing in it rewrites the enabled rows (disabled rows stay). */
@@ -136,7 +136,7 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
         const t = e.currentTarget.value as Auth["type"];
         set(t === "none" ? { type: "none" } : t === "inherit" ? { type: "inherit" } : t === "bearer" ? { type: "bearer", token: "" }
           : t === "basic" ? { type: "basic", username: "", password: "" }
-          : t === "oauth2" ? { type: "oauth2", grant: "client_credentials", token_url: "", client_id: "", client_secret: "", scope: "", username: "", password: "" }
+          : t === "oauth2" ? { type: "oauth2", grant: "client_credentials", token_url: "", client_id: "", client_secret: "", scope: "", username: "", password: "", auth_url: "", redirect_uri: "" }
           : { type: "api_key", key: "", value: "", in_header: true });
       }}>
         <Show when={p.inherit}><option value="inherit">{p.inheritLabel ?? "Von Ordner/Collection erben"}</option></Show>
@@ -158,12 +158,18 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
         </select>
       </Show>
       <Show when={auth().type === "oauth2"}>{(() => {
+        const [getting, setGetting] = createSignal(false);
+        const [msg, setMsg] = createSignal("");
         const o = () => auth() as Extract<Auth, { type: "oauth2" }>;
         const f = (k: keyof Extract<Auth, { type: "oauth2" }>) => (v: string) => set({ ...o(), [k]: v } as Auth);
         return (<>
-          <select value={o().grant} onChange={(e) => set({ ...o(), grant: e.currentTarget.value as "client_credentials" | "password" })}>
-            <option value="client_credentials">Client Credentials</option><option value="password">Password</option>
+          <select value={o().grant} onChange={(e) => set({ ...o(), grant: e.currentTarget.value as Extract<Auth, { type: "oauth2" }>["grant"] })}>
+            <option value="client_credentials">Client Credentials</option><option value="password">Password</option><option value="authorization_code">Authorization Code (PKCE)</option>
           </select>
+          <Show when={o().grant === "authorization_code"}>
+            <Field label="Authorization-URL" value={o().auth_url ?? ""} onInput={f("auth_url")} />
+            <Field label="Redirect-URI" value={o().redirect_uri ?? ""} onInput={f("redirect_uri")} />
+          </Show>
           <Field label="Token-URL" value={o().token_url} onInput={f("token_url")} />
           <Field label="Client ID" value={o().client_id} onInput={f("client_id")} />
           <Field label="Client Secret" type="password" value={o().client_secret} onInput={f("client_secret")} />
@@ -172,7 +178,15 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
             <Field label="Benutzer" value={o().username} onInput={f("username")} />
             <Field label="Passwort" type="password" value={o().password} onInput={f("password")} />
           </Show>
-          <p class="text-xs text-zinc-500">Der Token wird beim Senden geholt, im Speicher gehalten (nicht gespeichert) und als Bearer-Token mitgeschickt. Tipp: Secret als {"{{variable}}"} aus einer Umgebung (Typ Geheim) eintragen, sonst steht es im Klartext in der Collection. Authorization Code folgt.</p>
+          <Show when={o().grant === "authorization_code"}>
+            <div class="flex items-center gap-3 px-3">
+              <button class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded px-3 py-1" disabled={getting()}
+                onClick={async () => { setGetting(true); setMsg(""); setMsg(await authorize(o())); setGetting(false); }}>{getting() ? "Warte auf Login …" : "Token holen"}</button>
+              <span class="text-xs" classList={{ "text-emerald-400": msg() === "Token erhalten", "text-red-400": msg() !== "Token erhalten" }}>{msg()}</span>
+            </div>
+            <p class="px-3 text-xs text-zinc-500">Öffnet den Browser zum Login. Die Redirect-URI muss beim Anbieter eingetragen sein (leer = http://127.0.0.1:8765/callback). Das Token wird bei Bedarf per Refresh-Token erneuert.</p>
+          </Show>
+          <p class="text-xs text-zinc-500">Der Token wird beim Senden geholt, im Speicher gehalten (nicht gespeichert) und als Bearer-Token mitgeschickt. Tipp: Secret als {"{{variable}}"} aus einer Umgebung (Typ Geheim) eintragen, sonst steht es im Klartext in der Collection.</p>
         </>);
       })()}</Show>
       <p class="text-xs text-zinc-500">Variablen wie {"{{token}}"} funktionieren in allen Feldern.</p>

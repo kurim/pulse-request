@@ -326,6 +326,64 @@ async fn send_request(
     res.map_err(|_| "Abgebrochen".to_string())?
 }
 
+fn open_browser(url: &str) -> std::io::Result<()> {
+    use std::process::Command;
+    #[cfg(windows)]
+    let mut c = {
+        let mut c = Command::new("rundll32");
+        c.args(["url.dll,FileProtocolHandler", url]);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut c = {
+        let mut c = Command::new("open");
+        c.arg(url);
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut c = {
+        let mut c = Command::new("xdg-open");
+        c.arg(url);
+        c
+    };
+    c.spawn().map(|_| ())
+}
+
+/// "Get token" for the OAuth authorization-code grant: opens the browser, waits for the loopback
+/// redirect and caches the token for later requests.
+#[tauri::command]
+async fn oauth_authorize(
+    app: State<'_, App>,
+    auth: pulse_core::Auth,
+    environment: Vec<KeyValue>,
+    globals: Vec<KeyValue>,
+    scopes: Vec<Scope>,
+) -> Result<(), String> {
+    let as_map = |v: &[KeyValue]| {
+        vars::from_environment(&Environment {
+            name: String::new(),
+            variables: v.to_vec(),
+        })
+    };
+    let mut all = as_map(&globals);
+    for s in &scopes {
+        all.extend(as_map(&s.variables));
+    }
+    all.extend(as_map(&environment));
+    let p = pulse_core::oauth::authorize_start(&auth, &all).map_err(|e| e.to_string())?;
+    let listener = tokio::net::TcpListener::bind(&p.listen)
+        .await
+        .map_err(|e| format!("cannot listen on {} for the redirect: {e}", p.listen))?;
+    open_browser(&p.url).map_err(|e| format!("cannot open the browser: {e}"))?;
+    let code = pulse_core::oauth::wait_for_code(&listener, &p)
+        .await
+        .map_err(|e| e.to_string())?;
+    let client = app.client.lock().unwrap().clone();
+    pulse_core::oauth::authorize_finish(&client, &auth, &all, &p, &code, &app.tokens)
+        .await
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn cancel_request(app: State<'_, App>, id: String) {
     if let Some(h) = app.running.lock().unwrap().remove(&id) {
@@ -361,6 +419,7 @@ pub fn run() {
             save_file,
             clear_cookies,
             set_proxy,
+            oauth_authorize,
             send_request,
             cancel_request
         ])

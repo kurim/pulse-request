@@ -20,7 +20,7 @@ export type Auth =
   | { type: "bearer"; token: string }
   | { type: "basic"; username: string; password: string }
   | { type: "api_key"; key: string; value: string; in_header: boolean }
-  | { type: "oauth2"; grant: "client_credentials" | "password"; token_url: string; client_id: string; client_secret: string; scope: string; username: string; password: string };
+  | { type: "oauth2"; grant: "client_credentials" | "password" | "authorization_code"; token_url: string; client_id: string; client_secret: string; scope: string; username: string; password: string; auth_url?: string; redirect_uri?: string };
 
 export interface Request {
   name: string; method: Method; url: string;
