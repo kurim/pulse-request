@@ -24,6 +24,7 @@ export default function EnvEditor() {
             }} />
             <button class="px-2 py-1 bg-zinc-800 hover:bg-red-800 rounded" onClick={() => {
               const gone = env().name;
+              if (!window.confirm(`Environment „${gone}“ wirklich löschen?`)) return;
               setWs("environments", produce((l) => { l.splice(idx(), 1); }));
               setIdx(0); if (envName() === gone) setEnvName(ws.environments[0]?.name ?? "");
             }}>Löschen</button>
