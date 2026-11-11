@@ -115,6 +115,21 @@ export const varInfo = (name: string): { value: string; source: string; secret: 
     || undefined;
 };
 
+/** Overrides a variable by hand: same place `varInfo` finds it, else a new row in the active environment. */
+export function setVar(name: string, value: string) {
+  const p = selected();
+  const on = (rows: KeyValue[]) => { const r = rows.find((v) => v.enabled && v.key === name); if (r) r.value = value; return !!r; };
+  const env = (n: string | undefined) => { let ok = false; setWs("environments", produce((l) => { ok = on(l.find((e) => e.name === n)?.variables ?? []); })); return ok; };
+  if (env(envName())) return;
+  for (let n = (p?.length ?? 0) - 1; n >= 0; n--) {
+    let ok = false;
+    updateScope(p!.slice(0, n), (s) => { ok = on(s.variables); });
+    if (ok) return;
+  }
+  if (env(GLOBALS)) return;
+  setWs("environments", produce((l) => l.find((e) => e.name === envName())?.variables.push({ key: name, value, enabled: true })));
+}
+
 /** Keeps collection/folder bindings valid when an environment is renamed. */
 export function renameEnvBinding(from: string, to: string) {
   const walk = (node: { scope: Scope; items?: Item[] }) => {

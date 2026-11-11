@@ -4,7 +4,7 @@ import { EditorView, keymap, lineNumbers, placeholder, Decoration, hoverTooltip,
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
 import { javascript } from "@codemirror/lang-javascript";
-import { varInfo } from "./store";
+import { setVar, varInfo } from "./store";
 import { oneDark } from "@codemirror/theme-one-dark";
 
 // Hover docs for the script API: path (without the pm/pr/postman root) -> [signature, description].
@@ -100,8 +100,13 @@ function varHover(info: (n: string) => { value: string; source: string; secret: 
         create() {
           const dom = document.createElement("div");
           dom.className = "cm-api-hover";
-          const val = document.createElement("code");
-          val.textContent = !i ? "(not defined)" : i.secret ? "••••••••" : i.value || "(empty)";
+          // Editable: typing overrides the variable's value right away.
+          const val = document.createElement("input");
+          val.type = i?.secret ? "password" : "text";
+          val.value = i?.value ?? "";
+          val.placeholder = i ? "" : "(not defined)";
+          val.oninput = () => setVar(m[1], val.value);
+          val.onkeydown = (e) => e.stopPropagation();
           const src = document.createElement("div");
           src.textContent = i?.source ?? "";
           dom.append(val, src);
