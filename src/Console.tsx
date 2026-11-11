@@ -3,7 +3,7 @@ import { consoleLog, setConsoleLog } from "./store";
 import type { ConsoleEntry } from "./store";
 import { METHOD_COLOR } from "./types";
 
-const statusColor = (s: number) => (s < 300 ? "text-emerald-400" : s < 400 ? "text-sky-400" : s < 500 ? "text-amber-400" : "text-red-400");
+const statusColor = (s: number) => (s < 300 ? "text-ok" : s < 400 ? "text-sky-400" : s < 500 ? "text-amber-400" : "text-red-400");
 
 function Fold(p: { title: string; children: any }) {
   const [open, setOpen] = createSignal(false);
@@ -39,7 +39,7 @@ function Entry(p: { e: ConsoleEntry }) {
         <For each={r()!.logs}>{(l) =>
           <div class="pl-5" classList={{ "text-red-400": l.level === "error", "text-amber-400": l.level === "warn" }}>{l.message}</div>}</For>
         <For each={r()!.tests}>{(t) =>
-          <div class="pl-5" classList={{ "text-emerald-400": t.passed, "text-red-400": !t.passed }}>{t.passed ? "✓" : "✗"} {t.name}{t.error && ` – ${t.error}`}</div>}</For>
+          <div class="pl-5" classList={{ "text-ok": t.passed, "text-red-400": !t.passed }}>{t.passed ? "✓" : "✗"} {t.name}{t.error && ` – ${t.error}`}</div>}</For>
       </Show>
       <Show when={open() && r()}>
         <div class="pl-5 mt-1">

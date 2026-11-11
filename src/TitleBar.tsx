@@ -2,6 +2,8 @@ import { createSignal, onCleanup, onMount } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PhysicalSize } from "@tauri-apps/api/dpi";
 import { invoke } from "@tauri-apps/api/core";
+import { envName, setEditEnvName, setEditingEnvs } from "./store";
+import { Ico, P } from "./icons";
 
 const KEY = "pulse.proxy";
 const saved = () => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } };
@@ -43,17 +45,22 @@ export default function TitleBar() {
     try { await invoke("set_proxy", { url }); localStorage.setItem(KEY, url); setErr(""); setOpen(false); }
     catch (e) { setErr(String(e)); }
   };
-  const btn = "w-11 h-full grid place-items-center text-zinc-400 hover:bg-zinc-700 hover:text-zinc-100";
+  const btn = "w-8 h-[30px] grid place-items-center rounded-[7px] text-mute hover:bg-[#2f2640] hover:text-[#e8e5eb]";
   return (
-    <div data-tauri-drag-region class="h-8 shrink-0 flex items-center bg-zinc-950 select-none">
-      <span data-tauri-drag-region class="flex-1 pl-3 text-xs text-zinc-400">PulseRequest</span>
-      <div class="relative h-full">
-        <button class="px-3 h-full text-xs text-zinc-400 hover:bg-zinc-700 hover:text-zinc-100" title="Proxy-Einstellung"
-          classList={{ "text-emerald-400": !!saved() }} onClick={() => setOpen(!open())}>Proxy</button>
-        {open() && <div class="absolute right-0 top-8 z-50 w-80 bg-zinc-900 border border-zinc-700 rounded p-3 space-y-2 text-xs">
+    <div class="flex items-center gap-1.5 pb-[5px] shrink-0 select-none">
+      <button class="flex items-center gap-2 h-[30px] px-2.5 rounded-lg bg-card border border-zinc-800 hover:bg-[#262033]" title="Umgebungen bearbeiten"
+        onClick={() => { setEditEnvName(""); setEditingEnvs(true); }}>
+        <span class="w-[7px] h-[7px] rounded-full" classList={{ "bg-ok": !!envName(), "bg-zinc-600": !envName() }} />
+        <span class="max-w-36 truncate">{envName() || "Keine Umgebung"}</span>
+        <Ico d={P.down} size={13} class="text-mute" />
+      </button>
+      <div class="relative">
+        <button class="h-[30px] px-2.5 rounded-lg text-zinc-400 hover:bg-[#262033]" title="Proxy-Einstellung"
+          classList={{ "text-emerald-400!": !!saved() }} onClick={() => setOpen(!open())}>Proxy</button>
+        {open() && <div class="absolute right-0 top-9 z-50 w-80 bg-pop border border-edge rounded-xl p-3 space-y-2 text-xs shadow-2xl">
           <input class="w-full" placeholder="http://proxy:8080 (leer = Systemeinstellung)" value={saved()}
             onKeyDown={(e) => e.key === "Enter" && setProxy(e.currentTarget.value)} onChange={(e) => setProxy(e.currentTarget.value)} />
-          <p class="text-zinc-500">Enter übernimmt. Gilt für alle Requests; leert den Cookie-Jar.</p>
+          <p class="text-mute">Enter übernimmt. Gilt für alle Requests; leert den Cookie-Jar.</p>
           {err() && <p class="text-red-400">{err()}</p>}
         </div>}
       </div>
@@ -65,7 +72,7 @@ export default function TitleBar() {
           {maxed() ? <path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" /> : <rect x=".5" y=".5" width="9" height="9" />}
         </svg>
       </button>
-      <button class={btn + " hover:bg-red-600! hover:text-white!"} title="Schließen" onClick={() => win.close()}>
+      <button class={btn + " hover:bg-[#ff7a7a22]! hover:text-[#ff9a9a]!"} title="Schließen" onClick={() => win.close()}>
         <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor" /></svg>
       </button>
     </div>

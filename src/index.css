@@ -13,19 +13,32 @@
   --color-zinc-800: #302538;
   --color-zinc-900: #17121f;
   --color-zinc-950: #0f0b15;
-  --color-emerald-400: #b09bb8;
-  --color-emerald-500: #9a86a6;
+  --color-emerald-400: #c9b8e0;
+  --color-emerald-500: #a58fc2;
   --color-emerald-600: #796487;
+  --color-side: #1d1827;
+  --color-line: #2a2236;
+  --color-card: #211b2c;
+  --color-field: #261f31;
+  --color-edge: #3a3045;
+  --color-pop: #2a2234;
+  --color-pane: #130f19;
+  --color-mute: #9d94a8;
+  --color-ok: #3ddc97;
 }
 
 html, body, #root { height: 100%; }
-body { @apply bg-zinc-900 text-zinc-200 text-sm antialiased; font-family: system-ui, sans-serif; }
+body { @apply bg-zinc-900 text-[#e8e5eb] text-[13px] antialiased; font-family: Inter, system-ui, "Segoe UI", sans-serif; }
 .cm-editor { height: 100%; background: transparent !important; }
 .cm-editor.cm-focused { outline: none; }
-.cm-scroller { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
-.var-ok { color: #34d399; background: #064e3b55; border-radius: 3px; }
+.cm-scroller { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; font-size: 13px; }
+.var-ok { color: #3ddc97; background: #3ddc9722; border-radius: 3px; }
 .var-missing { color: #f87171; background: #7f1d1d55; border-radius: 3px; }
-input, select, textarea { @apply bg-zinc-800 border border-zinc-700 rounded px-2 py-1 outline-none focus:border-emerald-500; }
+input, select, textarea { @apply bg-pop border border-edge rounded-lg px-2.5 py-1 outline-none focus:border-emerald-500 placeholder:text-[#8a8195]; }
+input[type=checkbox], input[type=radio] { accent-color: #a58fc2; }
+select { appearance: none; padding-right: 1.75rem; background: #2a2234 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239d94a8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center; }
+button:focus-visible { outline: 2px solid #a58fc2; outline-offset: -2px; }
+.mono { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
 button { @apply cursor-pointer; }
 
 .cm-api-hover { max-width: 420px; padding: 4px 8px; font-size: 12px; }

@@ -1,4 +1,5 @@
 import { Index } from "solid-js";
+import { Ico, P } from "./icons";
 import { invoke } from "@tauri-apps/api/core";
 import type { KeyValue } from "./types";
 
@@ -20,40 +21,40 @@ export default function KvTable(p: {
     Object.assign(rows[i], patch);
     p.onChange(rows);
   };
-  const cell = "w-full !border-transparent !bg-transparent hover:!border-zinc-700 focus:!border-emerald-500";
+  const cell = "w-full h-full !rounded-none !border-transparent !bg-transparent !px-0 focus:!border-transparent";
   return (
-    <div class="text-xs">
+    <div class="m-4 border border-line rounded-xl overflow-hidden bg-[#1a1523] min-w-[520px]">
       <datalist id="hdrs">{HEADERS.map((h) => <option value={h} />)}</datalist>
-      <div class="grid gap-x-1 text-zinc-500 px-1" style={{ "grid-template-columns": cols(p.description, p.kinds) }}>
-        <span /><span class="px-2">Key</span><span class="px-2">Value</span>
-        {p.description && <span class="px-2">Description</span>}{p.kinds && <span class="px-2">Typ</span>}<span />
+      <div class="grid items-center h-[34px] bg-side text-mute text-xs font-medium border-b border-line" style={{ "grid-template-columns": cols(p.description, p.kinds) }}>
+        <span /><span>Key</span><span>Value</span>
+        {p.description && <span>Description</span>}{p.kinds && <span>Typ</span>}<span />
       </div>
       <Index each={[...p.rows, null]}>
         {(row, i) => { const r = () => row(); return (
-          <div class="grid gap-x-1 items-center px-1 border-t border-zinc-800" style={{ "grid-template-columns": cols(p.description, p.kinds) }}>
-            <input type="checkbox" class="!p-0 accent-emerald-500" checked={r()?.enabled ?? false} disabled={!r()}
+          <div class="grid items-center h-10 border-b border-line last:border-b-0 hover:bg-[#1f1929]" style={{ "grid-template-columns": cols(p.description, p.kinds) }}>
+            <input type="checkbox" class="!p-0 !w-[15px] !h-[15px] mx-auto" checked={r()?.enabled ?? false} disabled={!r()}
               onChange={(e) => set(i, { enabled: e.currentTarget.checked })} />
-            <input class={cell} list={p.suggestHeaders ? "hdrs" : undefined} value={r()?.key ?? ""} placeholder={r() ? "" : "Key"}
+            <input class={cell + " mono text-[12.5px]"} list={p.suggestHeaders ? "hdrs" : undefined} value={r()?.key ?? ""} placeholder={r() ? "" : "Key"}
               onInput={(e) => set(i, { key: e.currentTarget.value })} />
             <div class="flex min-w-0">
-              <input class={cell + " flex-1 min-w-0"} type={r()?.kind === "secret" ? "password" : "text"} autocomplete="off"
+              <input class={cell + " flex-1 min-w-0 mono text-[12.5px]"} type={r()?.kind === "secret" ? "password" : "text"} autocomplete="off"
                 value={r()?.value ?? ""} placeholder={r()?.kind === "file" ? "Pfad zur Datei (z. B. C:\\tmp\\key.pem)" : r() ? "" : "Value"}
                 onInput={(e) => set(i, { value: e.currentTarget.value })} />
-              {r()?.kind === "file" && <button class="px-2 text-zinc-400 hover:text-white" title="Datei auswählen"
+              {r()?.kind === "file" && <button class="px-2 text-mute hover:text-white" title="Datei auswählen"
                 onClick={async () => { const f = await invoke<string | null>("pick_file"); if (f) set(i, { value: f }); }}>…</button>}
             </div>
             {p.description && <input class={cell} value={r()?.description ?? ""}
               onInput={(e) => set(i, { description: e.currentTarget.value })} />}
-            {p.kinds && <select class={cell} disabled={!r()} value={r()?.kind ?? "text"}
+            {p.kinds && <select class="w-24 h-7 !rounded-[7px]" disabled={!r()} value={r()?.kind ?? "text"}
               onChange={(e) => set(i, { kind: e.currentTarget.value as KeyValue["kind"] })}>
               <option value="text">Text</option><option value="file">Datei</option>{!p.noSecret && <option value="secret">Geheim</option>}
             </select>}
-            <button class="text-zinc-500 hover:text-red-400 px-1" classList={{ invisible: !r() }}
-              onClick={() => p.onChange(p.rows.filter((_, j) => j !== i))}>×</button>
+            <button class="w-7 h-7 mx-auto grid place-items-center rounded-[7px] text-mute hover:bg-[#2f2640] hover:text-[#e8e5eb]" classList={{ invisible: !r() }} title="Zeile entfernen"
+              onClick={() => p.onChange(p.rows.filter((_, j) => j !== i))}><Ico d={P.x} size={13} sw={2} /></button>
           </div>
         ); }}
       </Index>
     </div>
   );
 }
-const cols = (d?: boolean, k?: boolean) => (d ? "20px 1fr 1fr 1fr" : "20px 1fr 2fr") + (k ? " 80px 20px" : " 20px");
+const cols = (d?: boolean, k?: boolean) => (d ? "44px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)" : "44px minmax(0,1fr) minmax(0,2fr)") + (k ? " 110px 40px" : " 40px");

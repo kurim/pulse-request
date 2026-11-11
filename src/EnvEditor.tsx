@@ -7,30 +7,30 @@ export default function EnvEditor() {
   const [idx, setIdx] = createSignal(Math.max(0, ws.environments.findIndex((e) => e.name === (editEnvName() || envName()))));
   const env = () => ws.environments[idx()];
   return (
-    <div class="fixed inset-0 bg-black/60 flex items-center justify-center z-10" onClick={() => setEditingEnvs(false)}>
-      <div class="bg-zinc-900 border border-zinc-700 rounded-lg w-[760px] h-[520px] flex flex-col" onClick={(e) => e.stopPropagation()}>
-        <div class="flex items-center gap-2 p-3 border-b border-zinc-800">
-          <select value={idx()} onChange={(e) => setIdx(+e.currentTarget.value)}>
+    <div class="fixed inset-0 bg-[#0a070f]/60 flex items-start justify-center pt-[12vh] px-4 z-10" onClick={() => setEditingEnvs(false)}>
+      <div class="bg-side border border-edge rounded-2xl w-[760px] max-w-full h-[520px] max-h-[80vh] flex flex-col shadow-[0_28px_80px_rgba(5,3,10,0.6)]" onClick={(e) => e.stopPropagation()}>
+        <div class="flex items-center flex-wrap gap-2 p-5 pb-3">
+          <select class="!h-[38px] !rounded-[9px]" value={idx()} onChange={(e) => setIdx(+e.currentTarget.value)}>
             <For each={ws.environments}>{(e, i) => <option value={i()}>{e.name}</option>}</For>
           </select>
-          <button class="px-2 py-1 bg-zinc-800 rounded" onClick={() => {
+          <button class="px-3 h-[38px] bg-field border border-edge rounded-[9px] hover:bg-[#262033]" onClick={() => {
             setWs("environments", produce((l) => { l.push({ name: `Env ${l.length + 1}`, variables: [] }); }));
             setIdx(ws.environments.length - 1);
           }}>+ Neu</button>
           <Show when={env()}>
-            <input class="flex-1" value={env().name} onChange={(e) => {
+            <input class="flex-1 min-w-32 !h-[38px] !rounded-[9px]" value={env().name} onChange={(e) => {
               const old = env().name; const n = e.currentTarget.value.trim() || old;
               setWs("environments", idx(), "name", n); renameEnvBinding(old, n); if (envName() === old) setEnvName(n);
             }} />
-            <button class="px-2 py-1 bg-zinc-800 hover:bg-red-800 rounded" onClick={() => {
+            <button class="px-3.5 h-[38px] bg-field border border-edge rounded-[9px] text-[#ff9a9a] hover:bg-[#262033]" onClick={() => {
               const gone = env().name;
               askConfirm(`Environment „${gone}“ wirklich löschen?`, () => { deleteEnv(gone); setIdx(0); });
             }}>Löschen</button>
           </Show>
-          <button class="ml-auto px-3 py-1 bg-emerald-600 rounded" onClick={() => setEditingEnvs(false)}>Fertig</button>
+          <button class="ml-auto px-[18px] h-[38px] bg-emerald-600 hover:bg-[#8a74a0] text-white font-semibold rounded-[9px]" onClick={() => setEditingEnvs(false)}>Fertig</button>
         </div>
         <div class="flex-1 overflow-auto">
-          <Show when={env()} fallback={<p class="p-4 text-zinc-500">Noch keine Umgebung. Lege mit „+ Neu“ eine an.</p>}>
+          <Show when={env()} fallback={<p class="p-5 text-mute">Noch keine Umgebung. Lege mit „+ Neu“ eine an.</p>}>
             <KvTable description kinds rows={env().variables} onChange={(rows) => setWs("environments", idx(), "variables", rows)} />
           </Show>
         </div>
