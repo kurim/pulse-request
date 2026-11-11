@@ -100,7 +100,7 @@ export default function Sidebar() {
     <aside class="relative shrink-0 border-r border-zinc-800 flex flex-col bg-zinc-900/60" style={{ width: `${sideW()}px` }}>
       <Splitter dir="x" class="absolute right-0 top-0 bottom-0" onDrag={(d) => setSideW(clamp(sideW() + d, 180, 600))} />
       <div class={head}>
-        <span class="cursor-pointer hover:text-white" title="Collection-Übersicht" onClick={() => openTab([])}>Collections</span>
+        <span>Collections</span>
         <span class="flex gap-2 text-sm">
           <ShareMenu />
           <button title="Neuer Request" class="hover:text-white" onClick={() => addItem(null, newRequest())}>＋</button>
