@@ -1,3 +1,4 @@
+import { migrate } from "./migrate";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
 import KvTable from "./KvTable";
@@ -116,7 +117,11 @@ export default function RequestPanel() {
 
 export const Script = (p: { value: string; onChange: (v: string) => void; hint: string }) => (
   <div class="flex flex-col h-full">
-    <div class="px-3 py-1 text-xs text-zinc-500">{p.hint}</div>
+    <div class="px-3 py-1 text-xs text-zinc-500 flex items-center gap-3">{p.hint}
+      <Show when={migrate(p.value) !== p.value}>
+        <button class="ml-auto text-emerald-400 hover:text-emerald-300 underline" title="Schreibt responseBody, postman.* und tests[...] auf die pm-API um (Strg+Z macht es rückgängig)"
+          onClick={() => p.onChange(migrate(p.value))}>Alte Postman-API migrieren</button>
+      </Show></div>
     <div class="flex-1 min-h-0"><CodeEditor lang="js" value={p.value} onChange={p.onChange} /></div>
   </div>
 );
