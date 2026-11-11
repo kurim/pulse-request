@@ -5,6 +5,7 @@ import ResponsePanel from "./ResponsePanel";
 import Sidebar from "./Sidebar";
 import TitleBar, { applyProxy } from "./TitleBar";
 import { clamp, persisted, Splitter } from "./Resize";
+import Confirm from "./Confirm";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
 import { closeTab, importText, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
@@ -54,5 +55,6 @@ export default function App() {
         <Show when={editingEnvs()}><EnvEditor /></Show>
       </div>
     </Show>
+    <Confirm />
   </div>);
 }

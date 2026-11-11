@@ -1,10 +1,10 @@
 import { createSignal, For, Show } from "solid-js";
 import { produce } from "solid-js/store";
 import KvTable from "./KvTable";
-import { renameEnvBinding, setEditingEnvs, setEnvName, envName, ws, setWs } from "./store";
+import { askConfirm, deleteEnv, editEnvName, renameEnvBinding, setEditingEnvs, setEnvName, envName, ws, setWs } from "./store";
 
 export default function EnvEditor() {
-  const [idx, setIdx] = createSignal(Math.max(0, ws.environments.findIndex((e) => e.name === envName())));
+  const [idx, setIdx] = createSignal(Math.max(0, ws.environments.findIndex((e) => e.name === (editEnvName() || envName()))));
   const env = () => ws.environments[idx()];
   return (
     <div class="fixed inset-0 bg-black/60 flex items-center justify-center z-10" onClick={() => setEditingEnvs(false)}>
@@ -24,9 +24,7 @@ export default function EnvEditor() {
             }} />
             <button class="px-2 py-1 bg-zinc-800 hover:bg-red-800 rounded" onClick={() => {
               const gone = env().name;
-              if (!window.confirm(`Environment „${gone}“ wirklich löschen?`)) return;
-              setWs("environments", produce((l) => { l.splice(idx(), 1); }));
-              setIdx(0); if (envName() === gone) setEnvName(ws.environments[0]?.name ?? "");
+              askConfirm(`Environment „${gone}“ wirklich löschen?`, () => { deleteEnv(gone); setIdx(0); });
             }}>Löschen</button>
           </Show>
           <button class="ml-auto px-3 py-1 bg-emerald-600 rounded" onClick={() => setEditingEnvs(false)}>Fertig</button>

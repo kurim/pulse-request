@@ -1,9 +1,10 @@
 import { createSignal, For, Show } from "solid-js";
-import { GLOBALS, addItem, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
+import { GLOBALS, addItem, askConfirm, deleteEnv, exportEnv, setEditEnvName, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
 import { clamp, persisted, Splitter } from "./Resize";
 import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
 const [ctx, setCtx] = createSignal<{ x: number; y: number; path: Path } | null>(null);
+const [envCtx, setEnvCtx] = createSignal<{ x: number; y: number; name: string } | null>(null);
 const onCtx = (path: Path) => (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); setCtx({ x: e.clientX, y: e.clientY, path }); };
 
 const [opened, setOpened] = persisted<string[]>("pulse.openFolders", []); // shortcut: keyed by index path, moving items can shift state
@@ -125,15 +126,32 @@ export default function Sidebar() {
           </div>
         </>);
       }}</Show>
+      <Show when={envCtx()}>{(c) => {
+        const mi = "block w-full text-left px-3 py-1 hover:bg-zinc-700";
+        const name = c().name; // read once: c() is stale after setEnvCtx(null)
+        const go = (f: () => unknown) => () => { setEnvCtx(null); f(); };
+        return (<>
+          <div class="fixed inset-0 z-20" onClick={() => setEnvCtx(null)} onContextMenu={(e) => { e.preventDefault(); setEnvCtx(null); }} />
+          <div class="fixed z-30 bg-zinc-800 border border-zinc-700 rounded shadow-lg py-1 text-xs min-w-48" style={{ left: `${c().x}px`, top: `${c().y}px` }}>
+            <button class={mi} onClick={go(() => setEnvName(envName() === name ? "" : name))}>{envName() === name ? "Deaktivieren" : "Aktivieren"}</button>
+            <button class={mi} onClick={go(() => { setEditEnvName(name); setEditingEnvs(true); })}>Bearbeiten</button>
+            <button class={mi} onClick={go(() => exportEnv(name))}>Export: .json</button>
+            <Show when={name !== GLOBALS}>
+              <button class={`${mi} text-red-400`} onClick={go(() => askConfirm(`Environment „${name}“ wirklich löschen?`, () => deleteEnv(name)))}>Löschen</button>
+            </Show>
+          </div>
+        </>);
+      }}</Show>
       <div class="border-t border-zinc-800 max-h-[40%] flex flex-col">
         <div class={head}>
           <span class="cursor-pointer hover:text-white" onClick={() => setEnvOpen(!envOpen())}>{envOpen() ? "▾" : "▸"} Environments</span>
-          <button class="hover:text-white text-sm" title="Environments bearbeiten" onClick={() => setEditingEnvs(true)}>⚙</button>
+          <button class="hover:text-white text-sm" title="Environments bearbeiten" onClick={() => { setEditEnvName(""); setEditingEnvs(true); }}>⚙</button>
         </div>
         <Show when={envOpen()}>
           <div class="overflow-auto px-1 pb-2">
             <For each={ws.environments}>{(e) => (
               <div class="flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer hover:bg-zinc-800" classList={{ "bg-zinc-800": envName() === e.name }}
+                onContextMenu={(ev) => { ev.preventDefault(); setEnvCtx({ x: ev.clientX, y: ev.clientY, name: e.name }); }}
                 title={envName() === e.name ? "Aktiv, Klick zum Deaktivieren" : "Aktivieren"} onClick={() => setEnvName(envName() === e.name ? "" : e.name)}>
                 <span class="truncate flex-1">{e.name === GLOBALS ? "Globals" : e.name}</span>
                 <Show when={envName() === e.name}><span class="text-emerald-400">✓</span></Show>
