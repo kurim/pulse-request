@@ -387,14 +387,16 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(unwrap(v)));
 function merge(c: Collection, envs: Environment[]) {
   const fill = (items: Item[]) => items.forEach((i) => i.kind === "folder" && ((i.scope ??= emptyScope()), fill(i.items)));
   fill(c.items);
-  setWs("collection", "items", produce((r) => { r.push({ kind: "folder", name: c.name, items: c.items, scope: c.scope ?? emptyScope() }); }));
+  const scope = c.scope ?? emptyScope();
   setWs("environments", produce((list) => {
     for (const e of envs) {
       let name = e.name, n = 2;
       while (list.some((x) => x.name === name)) name = `${e.name} (${n++})`;
       list.push({ ...e, name });
+      scope.environment ??= name; // the first shipped environment becomes the collection's default
     }
   }));
+  setWs("collection", "items", produce((r) => { r.push({ kind: "folder", name: c.name, items: c.items, scope }); }));
 }
 
 export function pickFile(accept: string): Promise<string | null> {
