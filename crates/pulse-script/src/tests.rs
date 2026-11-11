@@ -28,7 +28,8 @@ fn headers_set_add_remove_case_insensitive() {
     s.headers.push(KeyValue::new("X-Old", "1"));
     let o = run(
         r#"pm.request.headers.set("x-old", "2"); pm.request.headers.add({key: "A", value: "b"});
-           pm.request.headers.add("A", "c"); pm.request.headers.remove("nope");"#,
+           pm.request.headers.add("A", "c");
+           pm.request.headers.upsert({key: "X-Up", value: "1"}); pm.request.headers.upsert({key: "x-up", value: "2"}); pm.request.headers.remove("nope");"#,
         s,
     )
     .unwrap();
@@ -38,7 +39,7 @@ fn headers_set_add_remove_case_insensitive() {
         .iter()
         .map(|h| (h.key.as_str(), h.value.as_str()))
         .collect();
-    assert_eq!(h, [("x-old", "2"), ("A", "b"), ("A", "c")]);
+    assert_eq!(h, [("x-old", "2"), ("A", "b"), ("A", "c"), ("x-up", "2")]);
 }
 
 #[test]

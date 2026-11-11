@@ -23,6 +23,8 @@ const __headers = {
     __s.headers.push({ key: String(h.key), value: String(h.value) });
   },
   set: (k, v) => { __headers.remove(k); __headers.add(k, v); },
+  // Postman: upsert({key, value}) replaces a header of that name or adds it.
+  upsert: (h) => __headers.set(h.key, h.value),
   remove: (k) => { __s.headers = __s.headers.filter((h) => __lc(h.key) !== __lc(k)); },
   toObject: () => Object.fromEntries(__s.headers.map((h) => [h.key, h.value])),
 };
