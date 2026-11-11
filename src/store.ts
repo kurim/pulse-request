@@ -297,15 +297,16 @@ function autosaveCollection() {
   });
 }
 createRoot(() => {
-  // Switch to the bound environment when moving into another collection/folder binding;
-  // picking one by hand stays until the binding owner changes again (leaving a bound collection deactivates).
+  // Every tab switch re-applies the bound environment, so a manual deselect/switch lasts only until the next tab.
+  // Entering a collection without a binding deactivates only when coming from a bound one.
   let lastOwner: string | undefined;
   createEffect(() => {
     if (!loaded()) return;
     const b = boundEnv(selected());
-    if (b?.owner === lastOwner) return;
+    const prev = lastOwner;
     lastOwner = b?.owner;
-    setEnvName(b?.env ?? ""); // no binding -> no environment, not the previous collection's
+    if (b) setEnvName(b.env);
+    else if (prev) setEnvName("");
   });
   autosaveCollection();
   autosave(() => ws.environments, "save_environments", "environments");
