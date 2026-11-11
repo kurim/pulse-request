@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { createSignal, For, Show } from "solid-js";
 import { consoleLog, setConsoleLog } from "./store";
 import type { ConsoleEntry } from "./store";
@@ -16,10 +17,10 @@ function Fold(p: { title: string; children: any }) {
 }
 
 const Rows = (p: { rows: [string, string][] }) =>
-  <For each={p.rows} fallback={<span class="text-zinc-500">(leer)</span>}>{([k, v]) => <div class="break-all"><span class="text-zinc-400">{k}: </span>{v}</div>}</For>;
+  <For each={p.rows} fallback={<span class="text-zinc-500">{t("(leer)", "(empty)")}</span>}>{([k, v]) => <div class="break-all"><span class="text-zinc-400">{k}: </span>{v}</div>}</For>;
 
 const pretty = (b: string) => { try { return JSON.stringify(JSON.parse(b), null, 2); } catch { return b; } };
-const Text = (p: { t: string }) => <pre class="whitespace-pre-wrap break-all text-zinc-200 max-h-64 overflow-auto">{p.t ? pretty(p.t) : <span class="text-zinc-500">(leer)</span>}</pre>;
+const Text = (p: { t: string }) => <pre class="whitespace-pre-wrap break-all text-zinc-200 max-h-64 overflow-auto">{p.t ? pretty(p.t) : <span class="text-zinc-500">{t("(leer)", "(empty)")}</span>}</pre>;
 
 function Entry(p: { e: ConsoleEntry }) {
   const [open, setOpen] = createSignal(false);
@@ -32,7 +33,7 @@ function Entry(p: { e: ConsoleEntry }) {
         <span class={`font-semibold ${METHOD_COLOR[p.e.method as keyof typeof METHOD_COLOR] ?? ""}`}>{p.e.method}</span>
         <span class="break-all flex-1">{p.e.url}</span>
         <Show when={r()}>{(x) => <span class={statusColor(x().status)}>{x().status} {x().status_text} <span class="text-zinc-500">{x().time_ms} ms</span></span>}</Show>
-        <Show when={p.e.error}><span class="text-red-400">Fehler</span></Show>
+        <Show when={p.e.error}><span class="text-red-400">{t("Fehler", "Error")}</span></Show>
       </div>
       <Show when={p.e.error}><pre class="pl-5 text-red-400 whitespace-pre-wrap">{p.e.error}</pre></Show>
       <Show when={r()}>
@@ -46,8 +47,8 @@ function Entry(p: { e: ConsoleEntry }) {
           <Fold title="Network">
             <div><span class="text-zinc-400">Request: </span>{r()!.sent.method} {r()!.sent.url}</div>
             <div><span class="text-zinc-400">Status: </span>{r()!.status} {r()!.status_text}</div>
-            <div><span class="text-zinc-400">Zeit: </span>{r()!.time_ms} ms</div>
-            <div><span class="text-zinc-400">Größe: </span>{r()!.size} B</div>
+            <div><span class="text-zinc-400">{t("Zeit", "Time")}: </span>{r()!.time_ms} ms</div>
+            <div><span class="text-zinc-400">{t("Größe", "Size")}: </span>{r()!.size} B</div>
           </Fold>
           <Fold title="Request Headers"><Rows rows={r()!.sent.headers} /></Fold>
           <Fold title="Request Body"><Text t={r()!.sent.body} /></Fold>
@@ -62,8 +63,8 @@ function Entry(p: { e: ConsoleEntry }) {
 export default function Console() {
   return (
     <div class="text-xs font-mono">
-      <div class="px-3 py-1 flex"><button class="ml-auto text-zinc-400 hover:text-white" onClick={() => setConsoleLog([])}>Leeren</button></div>
-      <For each={[...consoleLog()].reverse()} fallback={<div class="px-3 text-zinc-500">Noch keine Requests. Gesendete Requests und console.log-Ausgaben erscheinen hier (neueste oben).</div>}>{(e) => <Entry e={e} />}</For>
+      <div class="px-3 py-1 flex"><button class="ml-auto text-zinc-400 hover:text-white" onClick={() => setConsoleLog([])}>{t("Leeren", "Clear")}</button></div>
+      <For each={[...consoleLog()].reverse()} fallback={<div class="px-3 text-zinc-500">{t("Noch keine Requests. Gesendete Requests und console.log-Ausgaben erscheinen hier (neueste oben).", "No requests yet. Sent requests and console.log output appear here (newest first).")}</div>}>{(e) => <Entry e={e} />}</For>
     </div>
   );
 }

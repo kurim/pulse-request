@@ -3,6 +3,8 @@ import { GLOBALS, addItem, askConfirm, deleteEnv, exportEnv, setEditEnvName, dra
 import { clamp, persisted, Splitter } from "./Resize";
 import logo from "./assets/logo.png";
 import { Ico, IconBtn, P } from "./icons";
+import { t } from "./i18n";
+import { setSettingsOpen } from "./Settings";
 import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
 const [ctx, setCtx] = createSignal<{ x: number; y: number; path: Path } | null>(null);
@@ -61,13 +63,13 @@ function Node(p: { item: Item; path: Path; depth: number }) {
       <div class={row} classList={{ "bg-zinc-800! text-white font-medium": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, false)} onClick={() => openTab(p.path)} onContextMenu={onCtx(p.path)}>
         <span class={`w-9 shrink-0 text-[10px] font-bold tracking-wide ${METHOD_COLOR[(p.item as any).method as keyof typeof METHOD_COLOR]}`}>{(p.item as any).method}</span>
         {name()}
-        <button class={btn} title="Löschen" onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}><Ico d={P.x} size={13} sw={2} /></button>
+        <button class={btn} title={t("Löschen", "Delete")} onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}><Ico d={P.x} size={13} sw={2} /></button>
       </div>}>
       {(f) => (<>
         <div class={row} classList={{ "bg-zinc-800! text-white font-medium": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, true)} onContextMenu={onCtx(p.path)} onClick={() => { setOpen(true); openTab(p.path); }}>
           <span class="text-mute hover:text-white" onClick={(e) => { e.stopPropagation(); setOpen(!open()); }}><Ico d={open() ? P.down : P.right} size={14} sw={2} /></span>{name()}
-          <button class={btn} title="Request hinzufügen" onClick={(e) => { e.stopPropagation(); setOpen(true); addItem(p.path, newRequest()); }}><Ico d={P.plus} size={13} sw={2} /></button>
-          <button class={btn} title="Löschen" onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}><Ico d={P.x} size={13} sw={2} /></button>
+          <button class={btn} title={t("Request hinzufügen", "Add request")} onClick={(e) => { e.stopPropagation(); setOpen(true); addItem(p.path, newRequest()); }}><Ico d={P.plus} size={13} sw={2} /></button>
+          <button class={btn} title={t("Löschen", "Delete")} onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}><Ico d={P.x} size={13} sw={2} /></button>
         </div>
         <Show when={open()}>
           <For each={f().items}>{(c, i) => <Node item={c} path={[...p.path, i()]} depth={p.depth + 1} />}</For>
@@ -86,9 +88,9 @@ function ShareMenu() {
       <IconBtn d={P.swap} title="Import / Export" onClick={() => setOpen(!open())} />
       <Show when={open()}>
         <div class="absolute left-2 right-2 top-[104px] z-10 bg-pop border border-edge rounded-xl shadow-2xl p-1.5 text-xs">
-          <button class={item} onClick={run(importFile)}>Importieren (OpenAPI, Postman, .pulse.json)</button>
-          <button class={item} onClick={run(() => exportBundle(false))}>Export: nur Collection (.pulse.json)</button>
-          <button class={item} onClick={run(() => exportBundle(true))}>Export: Collection + Environments (.pulse.json)</button>
+          <button class={item} onClick={run(importFile)}>{t("Importieren (OpenAPI, Postman, .pulse.json)", "Import (OpenAPI, Postman, .pulse.json)")}</button>
+          <button class={item} onClick={run(() => exportBundle(false))}>{t("Export: nur Collection (.pulse.json)", "Export: collection only (.pulse.json)")}</button>
+          <button class={item} onClick={run(() => exportBundle(true))}>{t("Export: Collection + Environments (.pulse.json)", "Export: collection + environments (.pulse.json)")}</button>
           <button class={item} onClick={run(() => exportOpenApi(true))}>Export: OpenAPI YAML</button>
           <button class={item} onClick={run(() => exportOpenApi(false))}>Export: OpenAPI JSON</button>
         </div>
@@ -110,8 +112,8 @@ export default function Sidebar() {
         <span>Collections</span>
         <span class="flex gap-0.5 normal-case tracking-normal">
           <ShareMenu />
-          <IconBtn d={P.plus} title="Neuer Request" onClick={() => addItem(null, newRequest())} />
-          <IconBtn d={P.folderPlus} title="Neuer Ordner" onClick={() => addItem(null, { kind: "folder", name: "Neuer Ordner", items: [], scope: emptyScope() })} />
+          <IconBtn d={P.plus} title={t("Neuer Request", "New request")} onClick={() => addItem(null, newRequest())} />
+          <IconBtn d={P.folderPlus} title={t("Neuer Ordner", "New folder")} onClick={() => addItem(null, { kind: "folder", name: t("Neuer Ordner", "New folder"), items: [], scope: emptyScope() })} />
         </span>
       </div>
       <div class="flex-1 overflow-auto px-2 py-1" onDragOver={(e) => dragging() && e.preventDefault()}
@@ -128,7 +130,7 @@ export default function Sidebar() {
             <button class={mi} onClick={go(() => exportBundle(false, path))}>Export: .pulse.json</button>
             <button class={mi} onClick={go(() => exportOpenApi(true, path))}>Export: OpenAPI YAML</button>
             <button class={mi} onClick={go(() => exportOpenApi(false, path))}>Export: OpenAPI JSON</button>
-            <button class={`${mi} text-red-400`} onClick={go(() => removeItem(path))}>Löschen</button>
+            <button class={`${mi} text-red-400`} onClick={go(() => removeItem(path))}>{t("Löschen", "Delete")}</button>
           </div>
         </>);
       }}</Show>
@@ -139,11 +141,11 @@ export default function Sidebar() {
         return (<>
           <div class="fixed inset-0 z-20" onClick={() => setEnvCtx(null)} onContextMenu={(e) => { e.preventDefault(); setEnvCtx(null); }} />
           <div class="fixed z-30 bg-pop border border-edge rounded-xl shadow-2xl p-1.5 text-xs min-w-48" style={{ left: `${c().x}px`, top: `${c().y}px` }}>
-            <button class={mi} onClick={go(() => setEnvName(envName() === name ? "" : name))}>{envName() === name ? "Deaktivieren" : "Aktivieren"}</button>
-            <button class={mi} onClick={go(() => { setEditEnvName(name); setEditingEnvs(true); })}>Bearbeiten</button>
+            <button class={mi} onClick={go(() => setEnvName(envName() === name ? "" : name))}>{envName() === name ? t("Deaktivieren", "Deactivate") : t("Aktivieren", "Activate")}</button>
+            <button class={mi} onClick={go(() => { setEditEnvName(name); setEditingEnvs(true); })}>{t("Bearbeiten", "Edit")}</button>
             <button class={mi} onClick={go(() => exportEnv(name))}>Export: .json</button>
             <Show when={name !== GLOBALS}>
-              <button class={`${mi} text-red-400`} onClick={go(() => askConfirm(`Environment „${name}“ wirklich löschen?`, () => deleteEnv(name)))}>Löschen</button>
+              <button class={`${mi} text-red-400`} onClick={go(() => askConfirm(t(`Environment „${name}“ wirklich löschen?`, `Really delete environment "${name}"?`), () => deleteEnv(name)))}>{t("Löschen", "Delete")}</button>
             </Show>
           </div>
         </>);
@@ -151,20 +153,23 @@ export default function Sidebar() {
       <div class="border-t border-line max-h-[40%] flex flex-col">
         <div class={head}>
           <span class="cursor-pointer hover:text-white" onClick={() => setEnvOpen(!envOpen())}><Ico d={envOpen() ? P.down : P.right} size={13} sw={2} class="inline -mt-0.5" /> Environments</span>
-          <IconBtn d={P.gear} title="Environments bearbeiten" size={16} onClick={() => { setEditEnvName(""); setEditingEnvs(true); }} />
+          <IconBtn d={P.gear} title={t("Environments bearbeiten", "Edit environments")} size={16} onClick={() => { setEditEnvName(""); setEditingEnvs(true); }} />
         </div>
         <Show when={envOpen()}>
           <div class="overflow-auto px-2 pb-2">
             <For each={ws.environments}>{(e) => (
               <div class="flex items-center gap-2 px-2.5 h-7 rounded-md cursor-pointer text-[#d6d0de] hover:bg-[#262033]" classList={{ "bg-zinc-800! text-white": envName() === e.name }}
                 onContextMenu={(ev) => { ev.preventDefault(); setEnvCtx({ x: ev.clientX, y: ev.clientY, name: e.name }); }}
-                title={envName() === e.name ? "Aktiv, Klick zum Deaktivieren" : "Aktivieren"} onClick={() => setEnvName(envName() === e.name ? "" : e.name)}>
+                title={envName() === e.name ? t("Aktiv, Klick zum Deaktivieren", "Active, click to deactivate") : t("Aktivieren", "Activate")} onClick={() => setEnvName(envName() === e.name ? "" : e.name)}>
                 <span class="truncate flex-1">{e.name === GLOBALS ? "Globals" : e.name}</span>
                 <Show when={envName() === e.name}><span class="w-[7px] h-[7px] rounded-full bg-ok" /></Show>
               </div>)}</For>
           </div>
         </Show>
       </div>
+      <button class="flex items-center gap-2.5 px-4 h-10 shrink-0 border-t border-line text-mute hover:text-[#e8e5eb] hover:bg-[#262033]" onClick={() => setSettingsOpen(true)}>
+        <Ico d={P.gear} size={16} />{t("Einstellungen", "Settings")}
+      </button>
     </aside>
   );
 }

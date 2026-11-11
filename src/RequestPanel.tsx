@@ -5,6 +5,7 @@ import CodeEditor from "./CodeEditor";
 import KvTable from "./KvTable";
 import Select from "./Select";
 import { Ico, P } from "./icons";
+import { t } from "./i18n";
 import { authorize, cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
 import { METHOD_COLOR, METHODS, type Auth, type KeyValue, type Body, type Method, type RawKind } from "./types";
 
@@ -22,6 +23,7 @@ import { clamp, persisted, Splitter } from "./Resize";
 const [navW, setNavW] = persisted("pulse.scriptNavW", 176);
 const TABS = ["Params", "Auth", "Headers", "Body", "Scripts", "Docs", "Settings"] as const;
 type Tab = (typeof TABS)[number];
+const tabLabel = (x: Tab) => ({ Params: t("Parameter", "Params"), Auth: "Auth", Headers: t("Header", "Headers"), Body: "Body", Scripts: t("Skripte", "Scripts"), Docs: t("Doku", "Docs"), Settings: t("Einstellungen", "Settings") })[x];
 
 export default function RequestPanel() {
   const [tab, setTab] = createSignal<Tab>("Params");
@@ -52,7 +54,7 @@ export default function RequestPanel() {
       <div class="px-5 pt-4 pb-3">
        <div class="relative flex items-stretch h-12 bg-field border border-edge rounded-xl focus-within:border-emerald-500">
         <div class="relative">
-          <button class={`flex items-center gap-2 h-full pl-4 pr-3 rounded-l-[11px] font-bold ${METHOD_COLOR[req().method]}`} aria-label="Methode wählen" onClick={() => setMenu(!menu())}>
+          <button class={`flex items-center gap-2 h-full pl-4 pr-3 rounded-l-[11px] font-bold ${METHOD_COLOR[req().method]}`} aria-label={t("Methode wählen", "Select method")} onClick={() => setMenu(!menu())}>
             <span>{req().method}</span><Ico d={P.down} size={14} sw={2} class="text-mute" />
           </button>
           <Show when={menu()}>
@@ -77,16 +79,16 @@ export default function RequestPanel() {
         </div>
         <Show when={busy()} fallback={
           <button class="flex items-center gap-2 m-[5px] px-[18px] rounded-lg bg-emerald-600 hover:bg-[#8a74a0] text-white font-semibold" onClick={send}>
-            Send<Ico d={P.send} size={14} sw={2} /></button>}>
-          <button class="flex items-center gap-2 m-[5px] px-4 rounded-lg bg-zinc-700 hover:bg-[#ff7a7a33] hover:text-[#ff9a9a]" onClick={cancel}>Cancel<Ico d={P.x} size={14} sw={2} /></button>
+            {t("Senden", "Send")}<Ico d={P.send} size={14} sw={2} /></button>}>
+          <button class="flex items-center gap-2 m-[5px] px-4 rounded-lg bg-zinc-700 hover:bg-[#ff7a7a33] hover:text-[#ff9a9a]" onClick={cancel}>{t("Abbrechen", "Cancel")}<Ico d={P.x} size={14} sw={2} /></button>
         </Show>
        </div>
       </div>
 
       <div class="flex gap-0.5 px-5 overflow-x-auto overflow-y-hidden border-b border-line">
-        <For each={TABS}>{(t) =>
-          <button class="flex items-center gap-1.5 h-[38px] px-3 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === t, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== t }}
-            onClick={() => setTab(t)}>{t}{count(t) > 0 && <span class="px-[7px] py-px rounded-full bg-zinc-800 text-[#c9b8e0] text-[11px]">{count(t)}</span>}</button>}
+        <For each={TABS}>{(id) =>
+          <button class="flex items-center gap-1.5 h-[38px] px-3 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === id, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== id }}
+            onClick={() => setTab(id)}>{tabLabel(id)}{count(id) > 0 && <span class="px-[7px] py-px rounded-full bg-zinc-800 text-[#c9b8e0] text-[11px]">{count(id)}</span>}</button>}
         </For>
       </div>
 
@@ -104,7 +106,7 @@ export default function RequestPanel() {
           <Match when={tab() === "Scripts"}>
             <div class="flex h-full min-h-0">
               <div class="shrink-0 border-r border-line p-2 space-y-1" style={{ width: `${navW()}px` }}>
-                <For each={[["pre", "Before request", req().pre_script], ["post", "After response", req().post_script]] as const}>{([k, label, v]) =>
+                <For each={[["pre", t("Vor dem Request", "Before request"), req().pre_script], ["post", t("Nach der Antwort", "After response"), req().post_script]] as const}>{([k, label, v]) =>
                   <button class="w-full text-left rounded-lg px-2.5 py-1.5 hover:bg-[#262033]" classList={{ "bg-zinc-800 text-white": sub() === k, "text-mute": sub() !== k }}
                     onClick={() => setSub(k)}>{label}{v.trim() && <span class="ml-1 text-emerald-400 text-xs">●</span>}</button>}
                 </For>
@@ -113,19 +115,19 @@ export default function RequestPanel() {
               <div class="flex-1 min-w-0">
                 <Show when={sub() === "pre"} fallback={
                   <Script value={req().post_script} onChange={(v) => updateRequest((r) => (r.post_script = v))}
-                    hint="Läuft nach der Antwort, hier auch Tests mit pm.test. Beispiel: pm.environment.set('token', pm.response.json().token)" />}>
+                    hint={t("Läuft nach der Antwort, hier auch Tests mit pm.test. Beispiel: pm.environment.set('token', pm.response.json().token)", "Runs after the response, also the place for pm.test tests. Example: pm.environment.set('token', pm.response.json().token)")} />}>
                   <Script value={req().pre_script} onChange={(v) => updateRequest((r) => (r.pre_script = v))}
-                    hint="Läuft vor dem Senden. Beispiel: pm.request.headers.set('X-Nonce', pm.crypto.randomHex(16))" />
+                    hint={t("Läuft vor dem Senden. Beispiel: pm.request.headers.set('X-Nonce', pm.crypto.randomHex(16))", "Runs before sending. Example: pm.request.headers.set('X-Nonce', pm.crypto.randomHex(16))")} />
                 </Show>
               </div>
             </div>
           </Match>
           <Match when={tab() === "Docs"}>
-            <textarea class="w-full h-full resize-none p-3" placeholder="Beschreibung / Notizen zu diesem Request"
+            <textarea class="w-full h-full resize-none p-3" placeholder={t("Beschreibung / Notizen zu diesem Request", "Description / notes for this request")}
               value={req().description ?? ""} onInput={(e) => updateRequest((r) => (r.description = e.currentTarget.value))} />
           </Match>
           <Match when={tab() === "Settings"}>
-            <label class="flex items-center gap-2 p-3 text-sm">Timeout (Sekunden, 0 = keins)
+            <label class="flex items-center gap-2 p-3 text-sm">{t("Timeout (Sekunden, 0 = keins)", "Timeout (seconds, 0 = none)")}
               <input type="number" min="0" class="w-24" placeholder="60" value={req().timeout_secs ?? ""}
                 onInput={(e) => updateRequest((r) => { const v = e.currentTarget.value; r.timeout_secs = v === "" ? undefined : Math.max(0, Math.floor(+v)); })} />
             </label>
@@ -140,8 +142,8 @@ export const Script = (p: { value: string; onChange: (v: string) => void; hint: 
   <div class="flex flex-col h-full">
     <div class="px-3 py-1 text-xs text-zinc-500 flex items-center gap-3">{p.hint}
       <Show when={migrate(p.value) !== p.value}>
-        <button class="ml-auto text-emerald-400 hover:text-emerald-300 underline" title="Schreibt responseBody, postman.* und tests[...] auf die pm-API um (Strg+Z macht es rückgängig)"
-          onClick={() => p.onChange(migrate(p.value))}>Alte Postman-API migrieren</button>
+        <button class="ml-auto text-emerald-400 hover:text-emerald-300 underline" title={t("Schreibt responseBody, postman.* und tests[...] auf die pm-API um (Strg+Z macht es rückgängig)", "Rewrites responseBody, postman.* and tests[...] to the pm API (Ctrl+Z undoes it)")}
+          onClick={() => p.onChange(migrate(p.value))}>{t("Alte Postman-API migrieren", "Migrate old Postman API")}</button>
       </Show></div>
     <div class="flex-1 min-h-0"><CodeEditor lang="js" value={p.value} onChange={p.onChange} /></div>
   </div>
@@ -161,8 +163,8 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
   const type = () => auth().type;
   return (
     <div class="p-3 space-y-3 max-w-xl">
-      <Select class="min-w-56" value={type()} options={[...(p.inherit ? [["inherit", p.inheritLabel ?? "Von Ordner/Collection erben"] as [string, string]] : []),
-        ["none", "Keine Authentifizierung"], ["bearer", "Bearer Token"], ["basic", "Basic Auth"], ["api_key", "API Key"], ["oauth2", "OAuth 2.0"]]} onChange={(v) => {
+      <Select class="min-w-56" value={type()} options={[...(p.inherit ? [["inherit", p.inheritLabel ?? t("Von Ordner/Collection erben", "Inherit from folder/collection")] as [string, string]] : []),
+        ["none", t("Keine Authentifizierung", "No authentication")], ["bearer", "Bearer Token"], ["basic", "Basic Auth"], ["api_key", "API Key"], ["oauth2", "OAuth 2.0"]]} onChange={(v) => {
         const t = v as Auth["type"];
         set(t === "none" ? { type: "none" } : t === "inherit" ? { type: "inherit" } : t === "bearer" ? { type: "bearer", token: "" }
           : t === "basic" ? { type: "basic", username: "", password: "" }
@@ -173,13 +175,13 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
         <Field label="Token" value={(auth() as any).token} onInput={(token) => set({ type: "bearer", token })} />
       </Show>
       <Show when={auth().type === "basic"}>
-        <Field label="Benutzer" value={(auth() as any).username} onInput={(username) => set({ ...(auth() as any), username })} />
-        <Field label="Passwort" type="password" value={(auth() as any).password} onInput={(password) => set({ ...(auth() as any), password })} />
+        <Field label={t("Benutzer", "Username")} value={(auth() as any).username} onInput={(username) => set({ ...(auth() as any), username })} />
+        <Field label={t("Passwort", "Password")} type="password" value={(auth() as any).password} onInput={(password) => set({ ...(auth() as any), password })} />
       </Show>
       <Show when={auth().type === "api_key"}>
         <Field label="Key" value={(auth() as any).key} onInput={(k) => set({ ...(auth() as any), key: k })} />
         <Field label="Value" value={(auth() as any).value} onInput={(value) => set({ ...(auth() as any), value })} />
-        <Select class="min-w-56" value={(auth() as any).in_header ? "h" : "q"} options={[["h", "Als Header"], ["q", "Als Query-Parameter"]]}
+        <Select class="min-w-56" value={(auth() as any).in_header ? "h" : "q"} options={[["h", t("Als Header", "As header")], ["q", t("Als Query-Parameter", "As query parameter")]]}
           onChange={(v) => set({ ...(auth() as any), in_header: v === "h" })} />
       </Show>
       <Show when={auth().type === "oauth2"}>{(() => {
@@ -191,29 +193,29 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
           <Select class="min-w-56" value={o().grant} options={[["client_credentials", "Client Credentials"], ["password", "Password"], ["authorization_code", "Authorization Code (PKCE)"]]}
             onChange={(v) => set({ ...o(), grant: v as Extract<Auth, { type: "oauth2" }>["grant"] })} />
           <Show when={o().grant === "authorization_code"}>
-            <Field label="Authorization-URL" value={o().auth_url ?? ""} onInput={f("auth_url")} />
-            <Field label="Redirect-URI" value={o().redirect_uri ?? ""} onInput={f("redirect_uri")} />
+            <Field label={t("Authorization-URL", "Authorization URL")} value={o().auth_url ?? ""} onInput={f("auth_url")} />
+            <Field label="Redirect URI" value={o().redirect_uri ?? ""} onInput={f("redirect_uri")} />
           </Show>
-          <Field label="Token-URL" value={o().token_url} onInput={f("token_url")} />
+          <Field label="Token URL" value={o().token_url} onInput={f("token_url")} />
           <Field label="Client ID" value={o().client_id} onInput={f("client_id")} />
           <Field label="Client Secret" type="password" value={o().client_secret} onInput={f("client_secret")} />
-          <Field label="Scope (optional)" value={o().scope} onInput={f("scope")} />
+          <Field label={t("Scope (optional)", "Scope (optional)")} value={o().scope} onInput={f("scope")} />
           <Show when={o().grant === "password"}>
-            <Field label="Benutzer" value={o().username} onInput={f("username")} />
-            <Field label="Passwort" type="password" value={o().password} onInput={f("password")} />
+            <Field label={t("Benutzer", "Username")} value={o().username} onInput={f("username")} />
+            <Field label={t("Passwort", "Password")} type="password" value={o().password} onInput={f("password")} />
           </Show>
           <Show when={o().grant === "authorization_code"}>
             <div class="flex items-center gap-3 px-3">
               <button class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-lg px-3 py-1.5" disabled={getting()}
-                onClick={async () => { setGetting(true); setMsg(""); setMsg(await authorize(o())); setGetting(false); }}>{getting() ? "Warte auf Login …" : "Token holen"}</button>
-              <span class="text-xs" classList={{ "text-emerald-400": msg() === "Token erhalten", "text-red-400": msg() !== "Token erhalten" }}>{msg()}</span>
+                onClick={async () => { setGetting(true); setMsg(""); setMsg(await authorize(o())); setGetting(false); }}>{getting() ? t("Warte auf Login …", "Waiting for login …") : t("Token holen", "Get token")}</button>
+              <span class="text-xs" classList={{ "text-emerald-400": msg() === "ok", "text-red-400": msg() !== "ok" }}>{msg() === "ok" ? t("Token erhalten", "Token received") : msg()}</span>
             </div>
-            <p class="px-3 text-xs text-zinc-500">Öffnet den Browser zum Login. Die Redirect-URI muss beim Anbieter eingetragen sein (leer = http://127.0.0.1:8765/callback). Das Token wird bei Bedarf per Refresh-Token erneuert.</p>
+            <p class="px-3 text-xs text-zinc-500">{t("Öffnet den Browser zum Login. Die Redirect-URI muss beim Anbieter eingetragen sein (leer = http://127.0.0.1:8765/callback). Das Token wird bei Bedarf per Refresh-Token erneuert.", "Opens the browser to log in. The redirect URI must be registered with the provider (empty = http://127.0.0.1:8765/callback). The token is renewed via refresh token when needed.")}</p>
           </Show>
-          <p class="text-xs text-zinc-500">Der Token wird beim Senden geholt, im Speicher gehalten (nicht gespeichert) und als Bearer-Token mitgeschickt. Tipp: Secret als {"{{variable}}"} aus einer Umgebung (Typ Geheim) eintragen, sonst steht es im Klartext in der Collection.</p>
+          <p class="text-xs text-zinc-500">{t("Der Token wird beim Senden geholt, im Speicher gehalten (nicht gespeichert) und als Bearer-Token mitgeschickt. Tipp: Secret als {{variable}} aus einer Umgebung (Typ Geheim) eintragen, sonst steht es im Klartext in der Collection.", "The token is fetched when sending, kept in memory (not saved) and sent as a bearer token. Tip: enter the secret as {{variable}} from an environment (type Secret), otherwise it is stored in plain text in the collection.")}</p>
         </>);
       })()}</Show>
-      <p class="text-xs text-zinc-500">Variablen wie {"{{token}}"} funktionieren in allen Feldern.</p>
+      <p class="text-xs text-zinc-500">{t("Variablen wie {{token}} funktionieren in allen Feldern.", "Variables like {{token}} work in all fields.")}</p>
     </div>
   );
 }
@@ -240,7 +242,7 @@ function BodyTab() {
       </div>
       <div class="flex-1 min-h-0 overflow-auto">
         <Switch>
-          <Match when={body().type === "none"}><p class="p-3 text-zinc-500">Dieser Request hat keinen Body.</p></Match>
+          <Match when={body().type === "none"}><p class="p-3 text-zinc-500">{t("Dieser Request hat keinen Body.", "This request has no body.")}</p></Match>
           <Match when={body().type === "url_encoded"}>
             <KvTable rows={b().fields} onChange={(fields) => set({ type: "url_encoded", fields })} />
           </Match>
@@ -248,13 +250,13 @@ function BodyTab() {
             <KvTable kinds noSecret
               rows={b().fields.map((f: any) => ({ key: f.key, value: f.value.value, enabled: f.enabled, kind: f.value.type }))}
               onChange={(rows) => set({ type: "form_data", fields: rows.map((r) => ({ key: r.key, enabled: r.enabled, value: { type: r.kind === "file" ? "file" : "text", value: r.value } })) })} />
-            <p class="px-3 py-2 text-xs text-zinc-500">Typ „Datei“: Pfad zur Datei (Variablen wie {"{{dir}}"} möglich), wird als multipart-Teil hochgeladen.</p>
+            <p class="px-3 py-2 text-xs text-zinc-500">{t("Typ „Datei“: Pfad zur Datei (Variablen wie {{dir}} möglich), wird als multipart-Teil hochgeladen.", "Type “File”: path to the file (variables like {{dir}} allowed), uploaded as a multipart part.")}</p>
           </Match>
           <Match when={body().type === "raw"}>
             <CodeEditor lang={b().kind === "json" ? "json" : "text"} value={b().content} onChange={(content) => set({ ...b(), content })} />
           </Match>
           <Match when={body().type === "binary"}>
-            <div class="p-3"><Field label="Dateipfad" value={b().path} onInput={(path) => set({ type: "binary", path })} /></div>
+            <div class="p-3"><Field label={t("Dateipfad", "File path")} value={b().path} onInput={(path) => set({ type: "binary", path })} /></div>
           </Match>
           <Match when={body().type === "graphql"}>
             <div class="grid grid-rows-2 h-full">
@@ -283,14 +285,14 @@ const DefaultHeaders = () => {
   });
   return (
     <div class="text-xs mt-3 border-t border-zinc-800">
-      <div class="px-2 py-1.5 text-zinc-500" title="Diese Header erzeugt PulseRequest automatisch. Abgewählte werden nicht gesendet; ein eigener Header mit gleichem Namen ersetzt sie.">
-        Automatisch erzeugt ⓘ
+      <div class="px-2 py-1.5 text-zinc-500" title={t("Diese Header erzeugt PulseRequest automatisch. Abgewählte werden nicht gesendet; ein eigener Header mit gleichem Namen ersetzt sie.", "PulseRequest generates these headers automatically. Unchecked ones are not sent; your own header with the same name replaces them.")}>
+        {t("Automatisch erzeugt", "Auto-generated")} ⓘ
       </div>
       <For each={defaults() ?? []}>{(d) => (
         <div class="grid gap-x-1 items-center px-1 py-1 border-t border-zinc-800 text-zinc-400" style={{ "grid-template-columns": "20px 1fr 2fr" }}
           classList={{ "opacity-50": !d.locked && (off(d.name) || overridden(d.name)) }}>
           <input type="checkbox" class="!p-0 accent-emerald-500" checked={d.locked || (!off(d.name) && !overridden(d.name))}
-            disabled={d.locked || overridden(d.name)} title={d.locked ? "Wird vom HTTP-Stack immer gesetzt" : overridden(d.name) ? "Durch eigenen Header ersetzt" : ""}
+            disabled={d.locked || overridden(d.name)} title={d.locked ? t("Wird vom HTTP-Stack immer gesetzt", "Always set by the HTTP stack") : overridden(d.name) ? t("Durch eigenen Header ersetzt", "Replaced by your own header") : ""}
             onChange={(e) => toggle(d.name, e.currentTarget.checked)} />
           <span class="px-2">{d.name}</span>
           <span class="px-2 truncate" classList={{ italic: d.value.startsWith("<") }}>{d.value}</span>

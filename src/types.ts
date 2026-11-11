@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 // Mirrors crates/pulse-core/src/model.rs (serde JSON shape).
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 export const METHODS: Method[] = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
@@ -55,7 +56,7 @@ export const METHOD_COLOR: Record<Method, string> = {
   DELETE: "text-[#ff7a7a]", HEAD: "text-[#b4abc0]", OPTIONS: "text-[#b4abc0]",
 };
 
-export const newRequest = (name = "Neuer Request"): Item => ({
+export const newRequest = (name = t("Neuer Request", "New request")): Item => ({
   kind: "request", name, method: "GET", url: "", params: [], headers: [],
   body: { type: "none" }, auth: { type: "inherit" }, pre_script: "", post_script: "",
 });

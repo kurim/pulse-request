@@ -3,6 +3,8 @@ import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import { invoke } from "@tauri-apps/api/core";
 import type { Auth, Collection, Environment, Item, KeyValue, Request, Scope, SendResult, Workspace } from "./types";
 import { emptyScope, newRequest } from "./types";
+import { t } from "./i18n";
+import { persisted } from "./Resize";
 
 export type Path = number[];
 export type Reply = { ok: SendResult } | { error: string };
@@ -18,6 +20,9 @@ export const [loadError, setLoadError] = createSignal("");
 /** `selected` is the active tab; `tabs` are the open request paths. */
 export const [selected, setSelected] = createSignal<Path | null>(null);
 export const [tabs, setTabs] = createSignal<Path[]>([]);
+/** Setting: reopen the tabs of the last session on startup (the tab list itself is always saved). */
+export const [restoreTabs, setRestoreTabs] = persisted("pulse.restoreTabs", true);
+const [savedTabs, saveTabs] = persisted<{ tabs: Path[]; selected: Path | null }>("pulse.tabs", { tabs: [], selected: null });
 export const [envName, setEnvNameRaw] = createSignal(localStorage.getItem("pulse.env") ?? "");
 /** In-app confirmation (native confirm() is unreliable in the Tauri webview). */
 export const [confirmReq, setConfirmReq] = createSignal<{ msg: string; ok: () => void } | null>(null);
@@ -227,6 +232,12 @@ export async function init() {
     setWs({ collection: w.collection, environments: w.environments });
     setWorkspacePath(w.path);
     if (!ws.environments.some((e) => e.name === envName())) setEnvName(ws.environments.find((e) => e.name !== GLOBALS)?.name ?? "");
+    if (restoreTabs()) { // drop paths of items that no longer exist
+      const { tabs: ts, selected: sel } = savedTabs();
+      const open = ts.filter((p) => Array.isArray(p) && (p.length > 0 && !!itemAt(p)));
+      setTabs(open);
+      setSelected(sel && open.some((p) => key(p) === key(sel)) ? sel : open[0] ?? null);
+    }
     setLoaded(true);
   } catch (e) {
     setLoadError(String(e));
@@ -308,6 +319,7 @@ createRoot(() => {
     if (b) setEnvName(b.env);
     else if (prev) setEnvName("");
   }));
+  createEffect(() => { if (loaded()) saveTabs({ tabs: tabs(), selected: selected() }); });
   autosaveCollection();
   autosave(() => ws.environments, "save_environments", "environments");
 });
@@ -326,7 +338,7 @@ export async function authorize(auth: Auth): Promise<string> {
       globals: clone(ws.environments.find((e) => e.name === GLOBALS)?.variables ?? []),
       scopes: clone(p ? scopesFor(p) : []),
     });
-    return "Token erhalten";
+    return "ok";
   } catch (e) {
     return String(e);
   }
@@ -425,7 +437,7 @@ export function pickFile(accept: string): Promise<string | null> {
 /** Native save dialog (Rust side); a blob <a download> does nothing in the Tauri WebView. */
 export async function download(name: string, text: string) {
   try { await invoke("save_file", { name, text }); }
-  catch (e) { setLoadError(`Export fehlgeschlagen: ${e}`); }
+  catch (e) { setLoadError(`${t("Export fehlgeschlagen", "Export failed")}: ${e}`); }
 }
 
 /** Imports a PulseRequest bundle, a Postman v2.1 collection (.json) or an OpenAPI 3.x spec (.json/.yaml). */
@@ -445,7 +457,7 @@ export async function importText(text: string) {
     }
     setLoadError("");
   } catch (e) {
-    setLoadError(`Import fehlgeschlagen: ${e}`);
+    setLoadError(`${t("Import fehlgeschlagen", "Import failed")}: ${e}`);
   }
 }
 
@@ -486,6 +498,6 @@ export async function exportOpenApi(yaml: boolean, path: Path | null = null) {
     const text = await invoke<string>("export_openapi", { collection: c, baseUrl: base ?? null, yaml });
     await download(`${fileName(c.name || "openapi")}.openapi.${yaml ? "yaml" : "json"}`, text);
   } catch (e) {
-    setLoadError(`Export fehlgeschlagen: ${e}`);
+    setLoadError(`${t("Export fehlgeschlagen", "Export failed")}: ${e}`);
   }
 }
