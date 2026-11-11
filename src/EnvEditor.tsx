@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { createSignal, For, Show } from "solid-js";
 import { produce } from "solid-js/store";
 import Select from "./Select";
@@ -15,7 +16,7 @@ export default function EnvEditor() {
           <button class="px-3 h-[38px] bg-field border border-edge rounded-[9px] hover:bg-[#262033]" onClick={() => {
             setWs("environments", produce((l) => { l.push({ name: `Env ${l.length + 1}`, variables: [] }); }));
             setIdx(ws.environments.length - 1);
-          }}>+ Neu</button>
+          }}>{t("+ Neu", "+ New")}</button>
           <Show when={env()}>
             <input class="flex-1 min-w-32 !h-[38px] !rounded-[9px]" value={env().name} onChange={(e) => {
               const old = env().name; const n = e.currentTarget.value.trim() || old;
@@ -23,13 +24,13 @@ export default function EnvEditor() {
             }} />
             <button class="px-3.5 h-[38px] bg-field border border-edge rounded-[9px] text-[#ff9a9a] hover:bg-[#262033]" onClick={() => {
               const gone = env().name;
-              askConfirm(`Environment „${gone}“ wirklich löschen?`, () => { deleteEnv(gone); setIdx(0); });
-            }}>Löschen</button>
+              askConfirm(t(`Environment „${gone}“ wirklich löschen?`, `Really delete environment "${gone}"?`), () => { deleteEnv(gone); setIdx(0); });
+            }}>{t("Löschen", "Delete")}</button>
           </Show>
-          <button class="ml-auto px-[18px] h-[38px] bg-emerald-600 hover:bg-[#8a74a0] text-white font-semibold rounded-[9px]" onClick={() => setEditingEnvs(false)}>Fertig</button>
+          <button class="ml-auto px-[18px] h-[38px] bg-emerald-600 hover:bg-[#8a74a0] text-white font-semibold rounded-[9px]" onClick={() => setEditingEnvs(false)}>{t("Fertig", "Done")}</button>
         </div>
         <div class="flex-1 overflow-auto">
-          <Show when={env()} fallback={<p class="p-5 text-mute">Noch keine Umgebung. Lege mit „+ Neu“ eine an.</p>}>
+          <Show when={env()} fallback={<p class="p-5 text-mute">{t("Noch keine Umgebung. Lege mit „+ Neu“ eine an.", "No environment yet. Create one with “+ New”.")}</p>}>
             <KvTable description kinds rows={env().variables} onChange={(rows) => setWs("environments", idx(), "variables", rows)} />
           </Show>
         </div>

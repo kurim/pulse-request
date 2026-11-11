@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { Show } from "solid-js";
 import { confirmReq, setConfirmReq } from "./store";
 
@@ -8,8 +9,8 @@ export default function Confirm() {
         <div class="bg-side border border-edge rounded-2xl p-5 w-96 space-y-4 shadow-[0_28px_80px_rgba(5,3,10,0.6)]" onClick={(e) => e.stopPropagation()}>
           <p>{c().msg}</p>
           <div class="flex justify-end gap-2">
-            <button class="px-3.5 py-1.5 bg-field border border-edge rounded-lg hover:bg-[#262033]" onClick={() => setConfirmReq(null)}>Abbrechen</button>
-            <button class="px-3.5 py-1.5 bg-[#c94a4a] hover:bg-[#d65a5a] rounded-lg text-white" onClick={() => { c().ok(); setConfirmReq(null); }}>Löschen</button>
+            <button class="px-3.5 py-1.5 bg-field border border-edge rounded-lg hover:bg-[#262033]" onClick={() => setConfirmReq(null)}>{t("Abbrechen", "Cancel")}</button>
+            <button class="px-3.5 py-1.5 bg-[#c94a4a] hover:bg-[#d65a5a] rounded-lg text-white" onClick={() => { c().ok(); setConfirmReq(null); }}>{t("Löschen", "Delete")}</button>
           </div>
         </div>
       </div>)}

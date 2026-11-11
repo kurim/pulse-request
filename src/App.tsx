@@ -6,6 +6,8 @@ import Sidebar from "./Sidebar";
 import TitleBar, { applyProxy } from "./TitleBar";
 import { clamp, persisted, Splitter } from "./Resize";
 import Confirm from "./Confirm";
+import Settings, { settingsOpen } from "./Settings";
+import { t } from "./i18n";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
 import { closeTab, importText, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
@@ -31,15 +33,15 @@ export default function App() {
     });
   });
   return (<div class="flex flex-col h-full">
-    <Show when={loaded()} fallback={<><div data-tauri-drag-region class="flex justify-end h-10 pr-2 pt-2 bg-zinc-950"><TitleBar /></div><div class="p-6 text-zinc-400 flex-1">{loadError() || "Lade Workspace …"}</div></>}>
+    <Show when={loaded()} fallback={<><div data-tauri-drag-region class="flex justify-end h-10 pr-2 pt-2 bg-zinc-950"><TitleBar /></div><div class="p-6 text-zinc-400 flex-1">{loadError() || t("Lade Workspace …", "Loading workspace …")}</div></>}>
       <div class="flex flex-1 min-h-0">
         <Sidebar />
         <main class="flex-1 min-w-0 flex flex-col">
           <TabBar />
           <Show when={currentRequest()} fallback={
             <Show when={currentNode()} fallback={
-              <div data-tauri-drag-region class="m-auto text-mute text-center">Wähle links einen Request oder lege einen neuen an.<br />
-                <span class="text-xs">Workspace: {workspacePath()}</span></div>}>
+              <div data-tauri-drag-region class="m-auto text-mute text-center">{t("Wähle links einen Request oder lege einen neuen an.", "Pick a request on the left or create a new one.")}<br />
+                <span class="text-xs">{t("Workspace", "Workspace")}: {workspacePath()}</span></div>}>
               <For each={[selected()!.join(".")]}>{() => <ScopePanel path={selected()!} />}</For>
             </Show>}>
             {/* re-keyed per request so editors start fresh */}
@@ -54,6 +56,7 @@ export default function App() {
         <Show when={editingEnvs()}><EnvEditor /></Show>
       </div>
     </Show>
+    <Show when={settingsOpen()}><Settings /></Show>
     <Confirm />
   </div>);
 }

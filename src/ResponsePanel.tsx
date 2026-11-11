@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
@@ -6,6 +7,8 @@ import { Ico, P } from "./icons";
 import { consoleLog, key, replies, selected, sending } from "./store";
 
 const TABS = ["Body", "Headers", "Cookies", "Tests", "Console"] as const;
+const tabLabel = (x: (typeof TABS)[number]) => ({ Body: "Body", Headers: t("Header", "Headers"), Cookies: "Cookies", Tests: "Tests", Console: t("Konsole", "Console") })[x];
+const viewLabel = (x: "Pretty" | "Raw" | "Preview") => ({ Pretty: t("Formatiert", "Pretty"), Raw: t("Roh", "Raw"), Preview: t("Vorschau", "Preview") })[x];
 const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 export default function ResponsePanel() {
@@ -30,14 +33,14 @@ export default function ResponsePanel() {
           <Show when={sending[key(selected()!)]} fallback={err() ? <pre class="text-red-400 whitespace-pre-wrap">{err()}</pre> : (
             <div class="flex flex-col items-center gap-2.5 text-center">
               <div class="w-11 h-11 rounded-xl bg-card text-emerald-500 grid place-items-center"><Ico d={P.pulse} size={20} /></div>
-              <div class="text-sm font-medium text-[#e8e5eb]">Noch keine Antwort</div>
+              <div class="text-sm font-medium text-[#e8e5eb]">{t("Noch keine Antwort", "No response yet")}</div>
               <div class="flex items-center gap-1.5 text-mute">
-                <kbd class="px-[7px] py-0.5 rounded-md bg-card border border-zinc-800 text-xs text-[#c9c1d4]">Strg</kbd>+
+                <kbd class="px-[7px] py-0.5 rounded-md bg-card border border-zinc-800 text-xs text-[#c9c1d4]">{t("Strg", "Ctrl")}</kbd>+
                 <kbd class="px-[7px] py-0.5 rounded-md bg-card border border-zinc-800 text-xs text-[#c9c1d4]">Enter</kbd>
-                <span>oder „Send“</span>
+                <span>{t("oder „Send“", "or “Send”")}</span>
               </div>
             </div>)}>
-            <span class="text-mute">Sende …</span>
+            <span class="text-mute">{t("Sende …", "Sending …")}</span>
           </Show>
         </div>}>
         <div class="flex gap-4 px-5 items-center border-b border-line">
@@ -45,15 +48,15 @@ export default function ResponsePanel() {
           <span class="text-zinc-400">{res()!.time_ms} ms</span>
           <span class="text-zinc-400">{fmtSize(res()!.size)}</span>
           <div class="flex gap-1 ml-4">
-            <For each={TABS}>{(t) =>
-              <button class="h-10 px-2.5 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === t, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== t }}
-                onClick={() => setTab(t)}>{t}{t === "Console" && consoleLog().length > 0 && ` (${consoleLog().length})`}{t === "Tests" && res()!.tests.length > 0 && ` (${res()!.tests.filter((x) => x.passed).length}/${res()!.tests.length})`}{t === "Cookies" && cookies().length > 0 && ` (${cookies().length})`}</button>}
+            <For each={TABS}>{(id) =>
+              <button class="h-10 px-2.5 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === id, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== id }}
+                onClick={() => setTab(id)}>{tabLabel(id)}{id === "Console" && consoleLog().length > 0 && ` (${consoleLog().length})`}{id === "Tests" && res()!.tests.length > 0 && ` (${res()!.tests.filter((x) => x.passed).length}/${res()!.tests.length})`}{id === "Cookies" && cookies().length > 0 && ` (${cookies().length})`}</button>}
             </For>
           </div>
           <Show when={tab() === "Body"}>
             <div class="ml-auto flex gap-2 text-xs">
               <For each={["Pretty", "Raw", "Preview"] as const}>{(v) =>
-                <button classList={{ "text-emerald-400": view() === v, "text-zinc-500": view() !== v }} onClick={() => setView(v)}>{v}</button>}</For>
+                <button classList={{ "text-emerald-400": view() === v, "text-zinc-500": view() !== v }} onClick={() => setView(v)}>{viewLabel(v)}</button>}</For>
             </div>
           </Show>
         </div>
@@ -64,7 +67,7 @@ export default function ResponsePanel() {
                 <CodeEditor readOnly lang={view() === "Pretty" && isJson() ? "json" : "text"} value={view() === "Pretty" ? pretty() : res()!.body} />}>
                 {isHtml()
                   ? <iframe class="w-full h-full bg-white" sandbox="" srcdoc={res()!.body} />
-                  : <p class="p-3 text-zinc-500">Vorschau gibt es nur für HTML-Antworten.</p>}
+                  : <p class="p-3 text-zinc-500">{t("Vorschau gibt es nur für HTML-Antworten.", "Preview is only available for HTML responses.")}</p>}
               </Show>
             </Match>
             <Match when={tab() === "Headers"}>
@@ -73,15 +76,15 @@ export default function ResponsePanel() {
               </tbody></table>
             </Match>
             <Match when={tab() === "Cookies"}>
-              <div class="px-3 pt-2 text-xs text-zinc-500">Cookies werden automatisch gespeichert und mitgeschickt (bis zum Beenden der App).
-                <button class="ml-2 underline hover:text-white" onClick={() => invoke("clear_cookies")}>Cookie-Jar leeren</button></div>
+              <div class="px-3 pt-2 text-xs text-zinc-500">{t("Cookies werden automatisch gespeichert und mitgeschickt (bis zum Beenden der App).", "Cookies are stored and sent automatically (until the app is closed).")}
+                <button class="ml-2 underline hover:text-white" onClick={() => invoke("clear_cookies")}>{t("Cookie-Jar leeren", "Clear cookie jar")}</button></div>
               <ul class="p-3 text-xs space-y-1 font-mono">
-                <For each={cookies()} fallback={<li class="text-zinc-500">Keine Set-Cookie-Header.</li>}>{(c) => <li class="break-all">{c}</li>}</For>
+                <For each={cookies()} fallback={<li class="text-zinc-500">{t("Keine Set-Cookie-Header.", "No Set-Cookie headers.")}</li>}>{(c) => <li class="break-all">{c}</li>}</For>
               </ul>
             </Match>
             <Match when={tab() === "Tests"}>
               <ul class="p-3 text-xs space-y-1 font-mono">
-                <For each={res()!.tests} fallback={<li class="text-zinc-500">Keine Tests (pm.test im After-response-Script).</li>}>{(t) =>
+                <For each={res()!.tests} fallback={<li class="text-zinc-500">{t("Keine Tests (pm.test im After-response-Script).", "No tests (pm.test in the after-response script).")}</li>}>{(t) =>
                   <li classList={{ "text-ok": t.passed, "text-red-400": !t.passed }}>{t.passed ? "✓" : "✗"} {t.name}{t.error && <span class="text-zinc-400"> – {t.error}</span>}</li>}</For>
               </ul>
             </Match>

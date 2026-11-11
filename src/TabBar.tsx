@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { For } from "solid-js";
 import { closeTab, itemAt, key, nodeAt, openTab, selected, tabs } from "./store";
 import { METHOD_COLOR } from "./types";
@@ -21,7 +22,7 @@ export default function TabBar() {
                 ? <span class={`text-[10px] font-bold tracking-wide ${METHOD_COLOR[(req() as any).method as keyof typeof METHOD_COLOR]}`}>{(req() as any).method}</span>
                 : <Ico d={P.folder} size={13} class="text-mute" />}
               <span class="truncate">{name()}</span>
-              <button class="w-5 h-5 grid place-items-center rounded text-mute hover:bg-[#ff7a7a22] hover:text-[#ff9a9a]" title="Schließen (Strg+W)" onClick={(e) => { e.stopPropagation(); closeTab(p); }}>
+              <button class="w-5 h-5 grid place-items-center rounded text-mute hover:bg-[#ff7a7a22] hover:text-[#ff9a9a]" title={t("Schließen (Strg+W)", "Close (Ctrl+W)")} onClick={(e) => { e.stopPropagation(); closeTab(p); }}>
                 <Ico d={P.x} size={12} sw={2} />
               </button>
             </div>

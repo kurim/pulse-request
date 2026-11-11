@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import Select from "./Select";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import KvTable from "./KvTable";
@@ -7,6 +8,7 @@ import type { Item } from "./types";
 
 const TABS = ["Overview", "Authorization", "Scripts", "Variables", "Runs"] as const;
 type Tab = (typeof TABS)[number];
+const tabLabel = (x: Tab) => ({ Overview: t("Übersicht", "Overview"), Authorization: t("Autorisierung", "Authorization"), Scripts: t("Skripte", "Scripts"), Variables: t("Variablen", "Variables"), Runs: t("Läufe", "Runs") })[x];
 
 const requestsIn = (items: Item[], base: Path): { path: Path; name: string }[] =>
   items.flatMap((it, i) => it.kind === "request" ? [{ path: [...base, i], name: it.name } as const] : requestsIn(it.items, [...base, i]));
@@ -28,9 +30,9 @@ export default function ScopePanel(p: { path: Path }) {
   return (
     <div class="flex flex-col h-full min-h-0">
       <div class="flex gap-0.5 px-5 overflow-x-auto overflow-y-hidden border-b border-line">
-        <For each={TABS}>{(t) =>
-          <button class="h-[38px] px-3 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === t, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== t }}
-            onClick={() => setTab(t)}>{t}{dot(t) && <span class="ml-1 text-emerald-400 text-xs">●</span>}</button>}
+        <For each={TABS}>{(id) =>
+          <button class="h-[38px] px-3 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === id, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== id }}
+            onClick={() => setTab(id)}>{tabLabel(id)}{dot(id) && <span class="ml-1 text-emerald-400 text-xs">●</span>}</button>}
         </For>
       </div>
       <div class="flex-1 min-h-0 overflow-auto">
@@ -41,38 +43,38 @@ export default function ScopePanel(p: { path: Path }) {
                 onChange={(e) => renameItem(p.path, e.currentTarget.value || node().name)} />
               <div class="text-xs text-zinc-400 flex gap-4">
                 <span>{reqs().length} Requests</span>
-                <span>{foldersIn(items())} Ordner</span>
+                <span>{foldersIn(items())} {t("Ordner", "folders")}</span>
                 <Show when={!p.path.length}><span class="truncate">{ws.collection.name}</span></Show>
               </div>
               <label class="flex items-center gap-2 text-sm text-zinc-300">
-                Standard-Environment
+                {t("Standard-Environment", "Default environment")}
                 <Select class="min-w-44" value={scope().environment ?? ""} onChange={(v) => upd((s) => (s.environment = v || undefined))}
-                  options={[["", "– keine –"], ...ws.environments.filter((e) => e.name !== GLOBALS).map((e) => [e.name, e.name] as [string, string])]} />
-                <span class="text-xs text-zinc-500">wird beim Arbeiten in dieser Collection automatisch aktiv</span>
+                  options={[["", t("– keine –", "– none –")], ...ws.environments.filter((e) => e.name !== GLOBALS).map((e) => [e.name, e.name] as [string, string])]} />
+                <span class="text-xs text-zinc-500">{t("wird beim Arbeiten in dieser Collection automatisch aktiv", "becomes active automatically when working in this collection")}</span>
               </label>
-              <textarea class="w-full h-48 text-sm" placeholder="Beschreibung hinzufügen, damit andere die Collection verstehen …"
+              <textarea class="w-full h-48 text-sm" placeholder={t("Beschreibung hinzufügen, damit andere die Collection verstehen …", "Add a description so others understand the collection …")}
                 value={scope().description} onInput={(e) => upd((s) => (s.description = e.currentTarget.value))} />
             </div>
           </Match>
           <Match when={tab() === "Authorization"}>
-            <AuthEditor auth={scope().auth} set={(a) => upd((s) => (s.auth = a))} inherit={p.path.length > 0} inheritLabel="Von übergeordnetem Ordner/Collection erben" />
-            <p class="px-3 text-xs text-zinc-500">Gilt für alle Requests darunter, die „erben“ wählen.</p>
+            <AuthEditor auth={scope().auth} set={(a) => upd((s) => (s.auth = a))} inherit={p.path.length > 0} inheritLabel={t("Von übergeordnetem Ordner/Collection erben", "Inherit from parent folder/collection")} />
+            <p class="px-3 text-xs text-zinc-500">{t("Gilt für alle Requests darunter, die „erben“ wählen.", "Applies to all requests below that choose “inherit”.")}</p>
           </Match>
           <Match when={tab() === "Scripts"}>
             <div class="grid grid-rows-2 h-full">
               <div class="flex flex-col min-h-0">
-                <div class="px-3 py-1 text-xs text-zinc-500">Before request: läuft vor dem Skript jedes Requests darunter.</div>
+                <div class="px-3 py-1 text-xs text-zinc-500">{t("Before request: läuft vor dem Skript jedes Requests darunter.", "Before request: runs before the script of every request below.")}</div>
                 <div class="flex-1 min-h-0"><Script hint="" value={scope().pre_script} onChange={(v) => upd((s) => (s.pre_script = v))} /></div>
               </div>
               <div class="flex flex-col min-h-0 border-t border-zinc-800">
-                <div class="px-3 py-1 text-xs text-zinc-500">After response: läuft vor dem Skript des Requests.</div>
+                <div class="px-3 py-1 text-xs text-zinc-500">{t("After response: läuft vor dem Skript des Requests.", "After response: runs before the request’s own script.")}</div>
                 <div class="flex-1 min-h-0"><Script hint="" value={scope().post_script} onChange={(v) => upd((s) => (s.post_script = v))} /></div>
               </div>
             </div>
           </Match>
           <Match when={tab() === "Variables"}>
             <KvTable description rows={scope().variables} onChange={(rows) => upd((s) => (s.variables = rows))} />
-            <p class="px-3 py-2 text-xs text-zinc-500">Gelten für Requests darunter; die aktive Environment überschreibt sie, innere Ordner überschreiben äußere.</p>
+            <p class="px-3 py-2 text-xs text-zinc-500">{t("Gelten für Requests darunter; die aktive Environment überschreibt sie, innere Ordner überschreiben äußere.", "Apply to requests below; the active environment overrides them, inner folders override outer ones.")}</p>
           </Match>
           <Match when={tab() === "Runs"}><Runs requests={reqs} /></Match>
         </Switch>
@@ -103,7 +105,7 @@ function Runs(p: { requests: () => Row[] }) {
   const [err, setErr] = createSignal("");
   const loadData = async (f?: File) => {
     try { if (!f) return; setData(parseData(await f.text())); setDataName(f.name); setErr(""); }
-    catch (e) { setData([]); setDataName(""); setErr(`Datendatei: ${e}`); }
+    catch (e) { setData([]); setDataName(""); setErr(`${t("Datendatei", "Data file")}: ${e}`); }
   };
   const count = () => (data().length || iters());
   // results are kept per iteration, since `replies` holds only the latest result of each request
@@ -129,20 +131,20 @@ function Runs(p: { requests: () => Row[] }) {
   return (
     <div class="p-4 space-y-3">
       <div class="flex items-center gap-3 text-xs text-zinc-400">
-        <label>Iterationen <input type="number" min="1" class="w-16" value={count()} disabled={data().length > 0 || running()}
+        <label>{t("Iterationen", "Iterations")} <input type="number" min="1" class="w-16" value={count()} disabled={data().length > 0 || running()}
           onInput={(e) => setIters(Math.max(1, +e.currentTarget.value || 1))} /></label>
-        <label class="underline cursor-pointer hover:text-white">{dataName() ? `Daten: ${dataName()} (${data().length} Zeilen)` : "Datendatei (CSV/JSON) …"}
+        <label class="underline cursor-pointer hover:text-white">{dataName() ? t(`Daten: ${dataName()} (${data().length} Zeilen)`, `Data: ${dataName()} (${data().length} rows)`) : t("Datendatei (CSV/JSON) …", "Data file (CSV/JSON) …")}
           <input type="file" accept=".csv,.json" class="hidden" onChange={(e) => loadData(e.currentTarget.files?.[0])} /></label>
         <Show when={dataName()}><button class="hover:text-white" onClick={() => (setData([]), setDataName(""))}>×</button></Show>
       </div>
       <Show when={err()}><p class="text-xs text-red-400">{err()}</p></Show>
       <button class="bg-emerald-600 hover:bg-[#8a74a0] disabled:opacity-50 text-white font-semibold rounded-lg px-4 py-1.5"
         disabled={running() || !p.requests().length} onClick={run}>
-        {running() ? "Läuft …" : `Alle ${p.requests().length} Requests ausführen${count() > 1 ? ` × ${count()}` : ""}`}
+        {running() ? t("Läuft …", "Running …") : t(`Alle ${p.requests().length} Requests ausführen${count() > 1 ? ` × ${count()}` : ""}`, `Run all ${p.requests().length} requests${count() > 1 ? ` × ${count()}` : ""}`)}
       </button>
       <Show when={started().length > 0}>
         <p class="text-xs" classList={{ "text-zinc-400": !running() && failedReqs() === 0 }}>
-          {started().length} Requests, {failedReqs()} mit Fehlern · {all().filter((t) => t.passed).length}/{all().length} Tests bestanden
+          {t(`${started().length} Requests, ${failedReqs()} mit Fehlern · ${all().filter((x) => x.passed).length}/${all().length} Tests bestanden`, `${started().length} requests, ${failedReqs()} with errors · ${all().filter((x) => x.passed).length}/${all().length} tests passed`)}
         </p>
       </Show>
       <table class="w-full text-xs">
@@ -167,7 +169,7 @@ function Runs(p: { requests: () => Row[] }) {
           </For>
         </tbody>
       </table>
-      <p class="text-xs text-zinc-500">Klick auf eine Zeile öffnet den Request mit der Antwort.</p>
+      <p class="text-xs text-zinc-500">{t("Klick auf eine Zeile öffnet den Request mit der Antwort.", "Click a row to open the request with its response.")}</p>
     </div>
   );
 }

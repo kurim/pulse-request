@@ -1,6 +1,7 @@
 import { Index } from "solid-js";
 import Select from "./Select";
 import { Ico, P } from "./icons";
+import { t } from "./i18n";
 import { invoke } from "@tauri-apps/api/core";
 import type { KeyValue } from "./types";
 
@@ -28,7 +29,7 @@ export default function KvTable(p: {
       <datalist id="hdrs">{HEADERS.map((h) => <option value={h} />)}</datalist>
       <div class="grid items-center h-[34px] bg-side text-mute text-xs font-medium border-b border-line" style={{ "grid-template-columns": cols(p.description, p.kinds) }}>
         <span /><span>Key</span><span>Value</span>
-        {p.description && <span>Description</span>}{p.kinds && <span>Typ</span>}<span />
+        {p.description && <span>{t("Beschreibung", "Description")}</span>}{p.kinds && <span>{t("Typ", "Type")}</span>}<span />
       </div>
       <Index each={[...p.rows, null]}>
         {(row, i) => { const r = () => row(); return (
@@ -39,17 +40,17 @@ export default function KvTable(p: {
               onInput={(e) => set(i, { key: e.currentTarget.value })} />
             <div class="flex min-w-0">
               <input class={cell + " flex-1 min-w-0 mono text-[12.5px]"} type={r()?.kind === "secret" ? "password" : "text"} autocomplete="off"
-                value={r()?.value ?? ""} placeholder={r()?.kind === "file" ? "Pfad zur Datei (z. B. C:\\tmp\\key.pem)" : r() ? "" : "Value"}
+                value={r()?.value ?? ""} placeholder={r()?.kind === "file" ? t("Pfad zur Datei (z. B. C:\\tmp\\key.pem)", "File path (e.g. C:\\tmp\\key.pem)") : r() ? "" : "Value"}
                 onInput={(e) => set(i, { value: e.currentTarget.value })} />
-              {r()?.kind === "file" && <button class="px-2 text-mute hover:text-white" title="Datei auswählen"
+              {r()?.kind === "file" && <button class="px-2 text-mute hover:text-white" title={t("Datei auswählen", "Choose file")}
                 onClick={async () => { const f = await invoke<string | null>("pick_file"); if (f) set(i, { value: f }); }}>…</button>}
             </div>
             {p.description && <input class={cell} value={r()?.description ?? ""}
               onInput={(e) => set(i, { description: e.currentTarget.value })} />}
             {p.kinds && <Select class="w-24 !h-7 !rounded-[7px]" disabled={!r()} value={r()?.kind ?? "text"}
-              options={[["text", "Text"], ["file", "Datei"], ...(p.noSecret ? [] : [["secret", "Geheim"] as [string, string]])]}
+              options={[["text", "Text"], ["file", t("Datei", "File")], ...(p.noSecret ? [] : [["secret", t("Geheim", "Secret")] as [string, string]])]}
               onChange={(v) => set(i, { kind: v as KeyValue["kind"] })} />}
-            <button class="w-7 h-7 mx-auto grid place-items-center rounded-[7px] text-mute hover:bg-[#2f2640] hover:text-[#e8e5eb]" classList={{ invisible: !r() }} title="Zeile entfernen"
+            <button class="w-7 h-7 mx-auto grid place-items-center rounded-[7px] text-mute hover:bg-[#2f2640] hover:text-[#e8e5eb]" classList={{ invisible: !r() }} title={t("Zeile entfernen", "Remove row")}
               onClick={() => p.onChange(p.rows.filter((_, j) => j !== i))}><Ico d={P.x} size={13} sw={2} /></button>
           </div>
         ); }}
