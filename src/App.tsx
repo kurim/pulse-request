@@ -1,4 +1,4 @@
-import { For, onMount, Show } from "solid-js";
+import { createEffect, For, onMount, Show } from "solid-js";
 import EnvEditor from "./EnvEditor";
 import RequestPanel from "./RequestPanel";
 import ResponsePanel from "./ResponsePanel";
@@ -10,7 +10,7 @@ import Settings, { settingsOpen } from "./Settings";
 import { t } from "./i18n";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
-import logo from "./assets/logo.png";
+import { invoke } from "@tauri-apps/api/core";
 import { closeTab, importText, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
 
 const [reqH, setReqH] = persisted("pulse.requestH", 340);
@@ -18,6 +18,8 @@ const [reqH, setReqH] = persisted("pulse.requestH", 340);
 export default function App() {
   onMount(() => {
     init();
+    createEffect(() => loaded() && invoke("app_ready"));
+    setTimeout(() => invoke("app_ready"), 10000); // never leave the splash stuck if loading fails
     applyProxy();
     // OS file drops only; in-app tree drags carry no "Files" (native drop is off in tauri.conf for those)
     const files = (e: DragEvent) => e.dataTransfer?.types.includes("Files");
@@ -34,7 +36,7 @@ export default function App() {
     });
   });
   return (<div class="flex flex-col h-full">
-    <Show when={loaded()} fallback={<><div data-tauri-drag-region class="flex justify-end h-10 pr-2 pt-2 bg-zinc-950"><TitleBar /></div><div class="flex-1 grid place-items-center"><div class="flex flex-col items-center gap-5"><img src={logo} class="w-24 h-24" alt="" />{loadError() ? <div class="text-red-400">{loadError()}</div> : <div class="w-48 h-1 rounded-full indet" />}</div></div></>}>
+    <Show when={loaded()} fallback={<><div data-tauri-drag-region class="flex justify-end h-10 pr-2 pt-2 bg-zinc-950"><TitleBar /></div><div class="p-6 text-red-400 flex-1">{loadError()}</div></>}>
       <div class="flex flex-1 min-h-0">
         <Sidebar />
         <main class="flex-1 min-w-0 flex flex-col">

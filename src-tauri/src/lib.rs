@@ -495,6 +495,17 @@ fn cancel_request(app: State<'_, App>, id: String) {
     }
 }
 
+/// Frontend is ready: show the main window and drop the splash window.
+#[tauri::command]
+fn app_ready(app: tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+    }
+    if let Some(w) = app.get_webview_window("splash") {
+        let _ = w.close();
+    }
+}
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -521,6 +532,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            app_ready,
             load_workspace,
             save_collection,
             save_request,

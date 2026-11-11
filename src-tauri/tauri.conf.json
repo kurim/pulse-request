@@ -11,7 +11,8 @@
   },
   "app": {
     "windows": [
-      { "title": "PulseRequest", "width": 1280, "height": 800, "minWidth": 900, "minHeight": 560, "decorations": false, "backgroundColor": "#17121f", "dragDropEnabled": false }
+      { "label": "splash", "title": "PulseRequest", "url": "splash.html", "width": 320, "height": 280, "decorations": false, "resizable": false, "center": true, "alwaysOnTop": true, "skipTaskbar": true, "backgroundColor": "#17121f" },
+      { "label": "main", "visible": false, "title": "PulseRequest", "width": 1280, "height": 800, "minWidth": 900, "minHeight": 560, "decorations": false, "backgroundColor": "#17121f", "dragDropEnabled": false }
     ],
     "security": { "csp": null }
   },
