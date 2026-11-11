@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
-import { key, replies, selected, sending } from "./store";
+import Console from "./Console";
+import { consoleLog, key, replies, selected, sending } from "./store";
 
-const TABS = ["Body", "Headers", "Cookies", "Tests"] as const;
+const TABS = ["Body", "Headers", "Cookies", "Tests", "Console"] as const;
 const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
 export default function ResponsePanel() {
@@ -36,7 +37,7 @@ export default function ResponsePanel() {
           <div class="flex gap-3 ml-4">
             <For each={TABS}>{(t) =>
               <button class="border-b-2" classList={{ "border-emerald-500 text-white": tab() === t, "border-transparent text-zinc-400": tab() !== t }}
-                onClick={() => setTab(t)}>{t}{t === "Tests" && res()!.tests.length > 0 && ` (${res()!.tests.filter((x) => x.passed).length}/${res()!.tests.length})`}{t === "Cookies" && cookies().length > 0 && ` (${cookies().length})`}</button>}
+                onClick={() => setTab(t)}>{t}{t === "Console" && consoleLog().length > 0 && ` (${consoleLog().length})`}{t === "Tests" && res()!.tests.length > 0 && ` (${res()!.tests.filter((x) => x.passed).length}/${res()!.tests.length})`}{t === "Cookies" && cookies().length > 0 && ` (${cookies().length})`}</button>}
             </For>
           </div>
           <Show when={tab() === "Body"}>
@@ -74,6 +75,7 @@ export default function ResponsePanel() {
                   <li classList={{ "text-emerald-400": t.passed, "text-red-400": !t.passed }}>{t.passed ? "✓" : "✗"} {t.name}{t.error && <span class="text-zinc-400"> – {t.error}</span>}</li>}</For>
               </ul>
             </Match>
+            <Match when={tab() === "Console"}><Console /></Match>
           </Switch>
         </div>
       </Show>
