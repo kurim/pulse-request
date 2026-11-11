@@ -1,10 +1,7 @@
 import { createSignal, For, Show } from "solid-js";
-import { clamp, persisted, Splitter } from "./Resize";
-import { consoleLog, consoleOpen, setConsoleLog, setConsoleOpen } from "./store";
+import { consoleLog, setConsoleLog } from "./store";
 import type { ConsoleEntry } from "./store";
 import { METHOD_COLOR } from "./types";
-
-const [height, setHeight] = persisted("pulse.consoleH", 220);
 
 const statusColor = (s: number) => (s < 300 ? "text-emerald-400" : s < 400 ? "text-sky-400" : s < 500 ? "text-amber-400" : "text-red-400");
 
@@ -59,25 +56,9 @@ function Entry(p: { e: ConsoleEntry }) {
 
 export default function Console() {
   return (
-    <div class="shrink-0 border-t border-zinc-700 flex flex-col text-xs font-mono" style={consoleOpen() ? { height: `${height()}px` } : {}}>
-      <Show when={consoleOpen()}>
-        <Splitter dir="y" onDrag={(d) => setHeight(clamp(height() - d, 80, 900))} class="border-b border-zinc-800" />
-      </Show>
-      <div class="flex gap-3 px-3 py-1 items-center bg-zinc-900/60">
-        <button class="font-semibold" onClick={() => setConsoleOpen(!consoleOpen())}>
-          {consoleOpen() ? "▾" : "▸"} Console{consoleLog().length > 0 && ` (${consoleLog().length})`}
-        </button>
-        <Show when={consoleOpen()}>
-          <button class="ml-auto text-zinc-400 hover:text-white" onClick={() => setConsoleLog([])}>Leeren</button>
-        </Show>
-      </div>
-      <Show when={consoleOpen()}>
-        <div class="flex-1 min-h-0 overflow-auto flex flex-col-reverse">
-          <div>
-            <For each={consoleLog()} fallback={<div class="p-3 text-zinc-500">Noch keine Requests. Gesendete Requests und console.log-Ausgaben erscheinen hier.</div>}>{(e) => <Entry e={e} />}</For>
-          </div>
-        </div>
-      </Show>
+    <div class="text-xs font-mono">
+      <div class="px-3 py-1 flex"><button class="ml-auto text-zinc-400 hover:text-white" onClick={() => setConsoleLog([])}>Leeren</button></div>
+      <For each={[...consoleLog()].reverse()} fallback={<div class="px-3 text-zinc-500">Noch keine Requests. Gesendete Requests und console.log-Ausgaben erscheinen hier (neueste oben).</div>}>{(e) => <Entry e={e} />}</For>
     </div>
   );
 }

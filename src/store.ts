@@ -26,7 +26,6 @@ export const [sending, setSending] = createStore<Record<string, string>>({}); //
 /** Console entries (newest last): one per sent request, with script output. */
 export interface ConsoleEntry { id: number; time: string; name: string; method: string; url: string; res?: SendResult; error?: string }
 export const [consoleLog, setConsoleLog] = createSignal<ConsoleEntry[]>([]);
-export const [consoleOpen, setConsoleOpen] = createSignal(false);
 let entryId = 0;
 const logEntry = (e: Omit<ConsoleEntry, "id" | "time">) =>
   setConsoleLog((l) => [...l.slice(-199), { ...e, id: ++entryId, time: new Date().toLocaleTimeString() }]);
