@@ -298,14 +298,16 @@ createRoot(() => {
 export const send = () => sendAt(selected());
 
 /** Sends the request at `p` (current tab by default) and stores the reply; returns it. */
-export async function sendAt(p: Path | null): Promise<Reply | undefined> {
+/** `data` = one runner iteration: its values act as variables for this call only. */
+export async function sendAt(p: Path | null, data: Record<string, string> = {}): Promise<Reply | undefined> {
   const req = p && itemAt(p);
   if (!p || req?.kind !== "request") return;
   const k = key(p);
   if (sending[k]) return;
   const id = `${k}-${Date.now()}`;
   setSending(k, id);
-  const env = (activeEnv()?.variables ?? []) as KeyValue[];
+  const base = (activeEnv()?.variables ?? []) as KeyValue[];
+  const env = [...base.filter((x) => !(x.key in data)), ...Object.entries(data).map(([key, value]) => ({ key, value, enabled: true }))];
   try {
     const r = await invoke<SendResult>("send_request", {
       id,
@@ -314,6 +316,8 @@ export async function sendAt(p: Path | null): Promise<Reply | undefined> {
       globals: clone(ws.environments.find((e) => e.name === GLOBALS)?.variables ?? []),
       scopes: clone(scopesFor(p)),
     });
+    // iteration values must not leak into the environment: put the real rows back
+    for (const k of Object.keys(data)) { const o = base.find((x) => x.key === k && x.enabled); if (o) r.environment[k] = o.value; else delete r.environment[k]; }
     applyVars(ws.environments.find((e) => e.name === envName()), r.environment, "environments");
     applyVars(ws.environments.find((e) => e.name === GLOBALS), r.globals, "environments");
     applyVars(ws.collection.scope, r.collection_variables, "collection");
