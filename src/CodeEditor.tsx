@@ -2,6 +2,7 @@ import { onCleanup, onMount, createEffect } from "solid-js";
 import { EditorState, Compartment, type Extension } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, placeholder, Decoration, hoverTooltip, MatchDecorator, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { closeBrackets, closeBracketsKeymap, autocompletion, type CompletionContext } from "@codemirror/autocomplete";
 import { json } from "@codemirror/lang-json";
 import { javascript } from "@codemirror/lang-javascript";
 import { setVar, varInfo } from "./store";
@@ -51,6 +52,26 @@ const GLOBALS: Record<string, [string, string]> = {
   console: ["(const) console", "log, info, warn, error."],
 };
 for (const l of ["log", "info", "warn", "error"]) API[`console.${l}`] = ["(...args: any[]): void", "Writes to the console output."];
+
+/** Completes pm./pr./postman. paths and the global names from the API table. */
+function apiComplete(c: CompletionContext) {
+  const m = c.matchBefore(/[A-Za-z_$][\w$]*(?:\.[\w$]*)*/);
+  if (!m || (m.from === m.to && !c.explicit)) return null;
+  const parts = m.text.split("."), last = parts.pop()!, from = m.to - last.length;
+  if (!parts.length) {
+    return { from, options: Object.entries(GLOBALS).map(([label, [, detail]]) => ({ label, detail, type: "variable" })).concat([{ label: "postman", detail: "Script API (legacy alias).", type: "variable" }]) };
+  }
+  if (!(parts[0] in GLOBALS) && parts[0] !== "postman") return null;
+  const prefix = parts.slice(1).join("."), seen = new Map<string, { label: string; detail: string; type: string }>();
+  const src = parts[0] === "console" ? Object.keys(API).filter((k) => k.startsWith("console.")).map((k) => k.slice(8)) : Object.keys(API);
+  for (const k of src) {
+    if (parts[0] === "console" ? false : prefix && !k.startsWith(prefix + ".")) continue;
+    const rest = parts[0] === "console" ? k : prefix ? k.slice(prefix.length + 1) : k;
+    const name = rest.split(".")[0];
+    if (!seen.has(name)) seen.set(name, { label: name, detail: rest === name ? API[(parts[0] === "console" ? "console." : prefix ? prefix + "." : "") + name][0] : "", type: rest === name ? (API[(prefix ? prefix + "." : "") + name]?.[0].startsWith("(property)") ? "property" : "method") : "namespace" });
+  }
+  return { from, options: [...seen.values()] };
+}
 
 const kind = (sig: string) => (sig.startsWith("(property)") || sig.startsWith("(const)") ? "" : "(method) ");
 function apiHover() {
@@ -160,10 +181,11 @@ export default function CodeEditor(p: Props) {
 
   onMount(() => {
     const ext: Extension[] = [
-      oneDark, history(), lang.of(langExt(p.lang ?? "text")), ...(p.lang === "js" ? [apiHover()] : []),
+      oneDark, history(), lang.of(langExt(p.lang ?? "text")), ...(p.lang === "js" ? [apiHover(), autocompletion({ override: [apiComplete] })] : []),
+      ...(p.readOnly ? [] : [closeBrackets()]),
       keymap.of([
         ...(p.singleLine ? [{ key: "Enter", run: () => (p.onEnter?.(), true) }] : []),
-        ...defaultKeymap, ...historyKeymap,
+        ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap,
       ]),
       EditorView.updateListener.of((u) => u.docChanged && p.onChange?.(u.state.doc.toString())),
       EditorState.readOnly.of(!!p.readOnly),
