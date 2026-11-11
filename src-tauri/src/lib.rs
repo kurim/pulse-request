@@ -276,6 +276,24 @@ async fn script(
         .map_err(|e| format!("{what}: {e}"))
 }
 
+/// `{{name}}` in script source is replaced by the variable's value (text substitution, so use it inside quotes: `"{{baseUrl}}"`).
+fn script_vars_in(
+    code: &str,
+    globals: &HashMap<String, String>,
+    scope: &HashMap<String, String>,
+    collection: &HashMap<String, String>,
+    environment: &HashMap<String, String>,
+    local: &HashMap<String, String>,
+) -> String {
+    let mut all = globals.clone();
+    all.extend(
+        [scope, collection, environment, local]
+            .into_iter()
+            .flat_map(|m| m.clone()),
+    );
+    vars::substitute(code, &all)
+}
+
 /// Collection/folder scripts, then the request's own: pre-request -> HTTP -> after-response.
 async fn flow(
     client: Client,
@@ -308,6 +326,14 @@ async fn flow(
 
     let pre = [inherited.pre, vec![req.pre_script.clone()]].concat();
     for code in pre.into_iter().filter(|c| !c.trim().is_empty()) {
+        let code = script_vars_in(
+            &code,
+            &globals,
+            &inherited.vars,
+            &collection,
+            &environment,
+            &script_vars,
+        );
         let mut state = ScriptState::new(&req, environment.clone());
         state.variables = script_vars;
         state.globals = globals;
@@ -338,6 +364,14 @@ async fn flow(
 
     let post = [inherited.post, vec![req.post_script.clone()]].concat();
     for code in post.into_iter().filter(|c| !c.trim().is_empty()) {
+        let code = script_vars_in(
+            &code,
+            &globals,
+            &inherited.vars,
+            &collection,
+            &environment,
+            &script_vars,
+        );
         let mut state = ScriptState::new(&req, environment);
         state.variables = script_vars.clone();
         state.globals = globals;
@@ -509,6 +543,21 @@ fn default_headers(body: pulse_core::Body) -> Vec<pulse_core::DefaultHeader> {
 mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    #[test]
+    fn script_source_gets_variables() {
+        let m = |k: &str, v: &str| HashMap::from([(k.to_string(), v.to_string())]);
+        let e = m("base", "https://h");
+        let out = script_vars_in(
+            "var u = \"{{base}}/x\"; \"{{nope}}\"",
+            &m("base", "g"),
+            &HashMap::new(),
+            &HashMap::new(),
+            &e,
+            &HashMap::new(),
+        );
+        assert_eq!(out, "var u = \"https://h/x\"; \"{{nope}}\"");
+    }
 
     #[tokio::test]
     async fn scripts_wrap_the_request() {
