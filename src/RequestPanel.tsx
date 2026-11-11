@@ -80,6 +80,7 @@ export default function RequestPanel() {
         <Show when={busy()} fallback={
           <button class="flex items-center gap-2 m-[5px] px-[18px] rounded-lg bg-emerald-600 hover:bg-[#8a74a0] text-white font-semibold" onClick={send}>
             {t("Senden", "Send")}<Ico d={P.send} size={14} sw={2} /></button>}>
+          <button disabled class="flex items-center gap-2 m-[5px] px-[18px] rounded-lg bg-emerald-600 text-white font-semibold opacity-40 cursor-not-allowed">{t("Senden", "Send")}<Ico d={P.send} size={14} sw={2} /></button>
           <button class="flex items-center gap-2 m-[5px] px-4 rounded-lg bg-zinc-700 hover:bg-[#ff7a7a33] hover:text-[#ff9a9a]" onClick={cancel}>{t("Abbrechen", "Cancel")}<Ico d={P.x} size={14} sw={2} /></button>
         </Show>
        </div>
