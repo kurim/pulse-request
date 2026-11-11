@@ -115,11 +115,16 @@ const pm = {
         return { key: decodeURIComponent(k), value: decodeURIComponent(v.join("=").replace(/\+/g, " ")) };
       });
       const all = () => [...fromUrl, ...__s.params].map((q) => ({ ...q }));
+      const find = (k) => __s.params.find((q) => q.key === k);
       u.query = {
-        all, toObject: () => Object.fromEntries(all().map((q) => [q.key, q.value])),
+        all, toObject: () => Object.fromEntries(all().filter((q) => !q.disabled).map((q) => [q.key, q.value])),
         get: (k) => (all().find((q) => q.key === k) || {}).value,
         has: (k) => all().some((q) => q.key === k),
         count: () => all().length,
+        add: (q) => { __s.params.push(typeof q === "string" ? { key: q, value: "" } : { key: String(q.key), value: String(q.value ?? ""), ...(q.disabled ? { disabled: true } : {}) }); },
+        upsert: (q) => { const f = find(q.key); if (f) { f.value = String(q.value ?? ""); if ("disabled" in q) f.disabled = !!q.disabled; } else u.query.add(q); },
+        remove: (k) => { __s.params = __s.params.filter((q) => q.key !== k); },
+        clear: () => { __s.params = []; },
       };
       u.getQueryString = () => all().map((q) => encodeURIComponent(q.key) + "=" + encodeURIComponent(q.value)).join("&");
       return u;
@@ -177,4 +182,4 @@ if (__s.response) {
 }
 // `pr` = short alias for `pm`
 const pr = pm;
-const __state = () => JSON.stringify({ globals: __s.globals, collection: __s.collection, environment: __s.environment, variables: __s.variables, headers: __s.headers, url: __s.url, logs: __logs, tests: __tests });
+const __state = () => JSON.stringify({ globals: __s.globals, collection: __s.collection, environment: __s.environment, variables: __s.variables, headers: __s.headers, params: __s.params, url: __s.url, logs: __logs, tests: __tests });

@@ -57,7 +57,7 @@ pub struct ScriptState {
     pub url: String,
     pub method: String,
     pub headers: Vec<KeyValue>,
-    /// Query parameters of the request (read-only for pm.request.url.query).
+    /// Query parameters of the request (incl. disabled ones; scripts may change them).
     pub params: Vec<KeyValue>,
     pub response: Option<Response>,
 }
@@ -78,10 +78,11 @@ impl ScriptState {
         }
     }
 
-    /// Copies the script's header and URL changes back onto the request.
+    /// Copies the script's header, param and URL changes back onto the request.
     pub fn apply_to(&self, req: &mut Request) {
         req.url = self.url.clone();
         req.headers = self.headers.clone();
+        req.params = self.params.clone();
     }
 }
 
@@ -99,12 +100,21 @@ struct Hdr {
 }
 
 #[derive(Deserialize)]
+struct Prm {
+    key: String,
+    value: String,
+    #[serde(default)]
+    disabled: bool,
+}
+
+#[derive(Deserialize)]
 struct Out {
     environment: HashMap<String, String>,
     globals: HashMap<String, String>,
     collection: HashMap<String, String>,
     variables: HashMap<String, String>,
     headers: Vec<Hdr>,
+    params: Vec<Prm>,
     url: String,
     logs: Vec<LogLine>,
     tests: Vec<TestResult>,
@@ -223,7 +233,7 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
         "url": state.url,
         "method": state.method,
         "headers": state.headers.iter().map(|h| serde_json::json!({"key": h.key, "value": h.value})).collect::<Vec<_>>(),
-        "params": state.params.iter().filter(|p| p.enabled).map(|p| serde_json::json!({"key": p.key, "value": p.value})).collect::<Vec<_>>(),
+        "params": state.params.iter().map(|p| serde_json::json!({"key": p.key, "value": p.value, "disabled": !p.enabled})).collect::<Vec<_>>(),
         "response": state.response.as_ref().map(|r| serde_json::json!({
             "status": r.status, "status_text": r.status_text, "headers": r.headers,
             "body": r.text(), "time_ms": r.time_ms as u64,
@@ -259,7 +269,15 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
                 .into_iter()
                 .map(|h| KeyValue::new(h.key, h.value))
                 .collect(),
-            params: state.params,
+            params: o
+                .params
+                .into_iter()
+                .map(|p| {
+                    let mut k = KeyValue::new(p.key, p.value);
+                    k.enabled = !p.disabled;
+                    k
+                })
+                .collect(),
             response: state.response,
         },
         logs: o.logs,

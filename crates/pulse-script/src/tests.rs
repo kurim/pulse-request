@@ -254,8 +254,33 @@ fn url_query_all_and_btoa() {
     )
     .unwrap();
     let e = &o.state.environment;
-    assert_eq!(e["q"], "YT0xJmI9eCB5JmM9Mw==");
+    assert_eq!(e["q"], "YT0xJmI9eCB5JmM9MyZvZmY9OQ==");
     assert_eq!(e["back"], "h\u{e9}llo");
     assert_eq!(e["b"], "x y");
     assert_eq!(e["s"], "https://h.example/p?a=1&b=x%20y");
+}
+
+#[test]
+fn query_includes_disabled_and_is_writable() {
+    let mut s = state();
+    s.params = vec![KeyValue::new("a", "1"), {
+        let mut k = KeyValue::new("off", "9");
+        k.enabled = false;
+        k
+    }];
+    let o = run(
+        r#"var q = pm.request.url.query;
+           pm.environment.set("n", q.all().map(function (p) { return p.key + (p.disabled ? "!" : ""); }).join(","));
+           q.add({ key: "n", value: "2" }); q.upsert({ key: "a", value: "5" }); q.remove("off");"#,
+        s,
+    )
+    .unwrap();
+    assert_eq!(o.state.environment["n"], "a,off!");
+    let p: Vec<_> = o
+        .state
+        .params
+        .iter()
+        .map(|p| (p.key.as_str(), p.value.as_str(), p.enabled))
+        .collect();
+    assert_eq!(p, [("a", "5", true), ("n", "2", true)]);
 }
