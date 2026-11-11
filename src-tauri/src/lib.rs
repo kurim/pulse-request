@@ -40,11 +40,67 @@ struct SendResult {
     time_ms: u64,
     logs: Vec<LogLine>,
     tests: Vec<TestResult>,
+    /// What was sent (variables resolved), for the console.
+    sent: Sent,
     /// Environment after the scripts ran (pm.environment.set persists here).
     environment: HashMap<String, String>,
     /// pm.globals / pm.collectionVariables after the scripts ran.
     globals: HashMap<String, String>,
     collection_variables: HashMap<String, String>,
+}
+
+#[derive(Serialize)]
+struct Sent {
+    method: String,
+    url: String,
+    headers: Vec<(String, String)>,
+    body: String,
+}
+
+/// Request as the console shows it: variables resolved, enabled params appended, body as text.
+fn sent(req: &Request, vars: &HashMap<String, String>) -> Sent {
+    use pulse_core::{Body, FormValue};
+    let r = vars::resolve(req, vars);
+    let mut url = r.url.clone();
+    let q: Vec<_> = r.params.iter().filter(|p| p.enabled).collect();
+    if !q.is_empty() {
+        let join = if url.contains('?') { '&' } else { '?' };
+        let q: Vec<_> = q.iter().map(|p| format!("{}={}", p.key, p.value)).collect();
+        url = format!("{url}{join}{}", q.join("&"));
+    }
+    let pairs = |f: &[KeyValue]| {
+        f.iter()
+            .filter(|f| f.enabled)
+            .map(|f| format!("{}={}", f.key, f.value))
+            .collect::<Vec<_>>()
+    };
+    let body = match &r.body {
+        Body::None => String::new(),
+        Body::Raw { content, .. } => content.clone(),
+        Body::UrlEncoded { fields } => pairs(fields).join("&"),
+        Body::FormData { fields } => fields
+            .iter()
+            .filter(|f| f.enabled)
+            .map(|f| match &f.value {
+                FormValue::Text(t) => format!("{}: {t}", f.key),
+                FormValue::File(p) => format!("{}: <Datei {}>", f.key, p.display()),
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+        Body::Binary { path } => format!("<Datei {}>", path.display()),
+        Body::Graphql { query, variables } => format!("{query}\n{variables}"),
+    };
+    Sent {
+        method: r.method.as_str().into(),
+        url,
+        headers: r
+            .headers
+            .iter()
+            .filter(|h| h.enabled)
+            .map(|h| (h.key.clone(), h.value.clone()))
+            .collect(),
+        body,
+    }
 }
 
 fn sample() -> (Collection, Vec<Environment>) {
@@ -263,6 +319,7 @@ async fn flow(
     req.auth = pulse_core::oauth::resolve(&client, &req.auth, &all, &tokens)
         .await
         .map_err(|e| e.to_string())?;
+    let sent = sent(&req, &all);
     let resp = pulse_core::execute(&client, &req, &all)
         .await
         .map_err(|e| e.to_string())?;
@@ -292,6 +349,7 @@ async fn flow(
         time_ms: resp.time_ms as u64,
         logs,
         tests,
+        sent,
         environment,
         globals,
         collection_variables: collection,

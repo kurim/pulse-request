@@ -42,6 +42,7 @@ export interface SendResult {
   status: number; status_text: string; headers: [string, string][]; body: string;
   size: number; time_ms: number; logs: { level: string; message: string }[];
   tests: { name: string; passed: boolean; error: string }[];
+  sent: { method: string; url: string; headers: [string, string][]; body: string };
   environment: Record<string, string>;
   globals: Record<string, string>;
   collection_variables: Record<string, string>;
