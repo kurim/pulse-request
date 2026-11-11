@@ -97,7 +97,10 @@ fn rsa_sign_verifies() {
         "PRIVATE_KEY".into(),
         format!(
             "\u{feff}{}\0\0\n",
-            pem.replace("\r\n", "\n").replace('\n', "\r\n")
+            // only four dashes, as in a hand-edited key file
+            pem.replace("-----", "----")
+                .replace("\r\n", "\n")
+                .replace('\n', "\r\n")
         ),
     );
     let o = run(

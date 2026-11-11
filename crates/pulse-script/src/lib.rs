@@ -125,12 +125,30 @@ fn rsa_sign(pem: &str, data: &str) -> Result<String, String> {
     // Keys pasted/saved by Windows tools may carry NUL padding, a BOM or stray CRs.
     let pem = pem.replace(['\0', '\r'], "");
     let pem = pem.trim_start_matches('\u{feff}').trim();
-    if !pem.starts_with("-----BEGIN") {
+    let Some(rest) = pem.trim_start_matches('-').strip_prefix("BEGIN ") else {
         let head: String = pem.chars().take(20).collect();
         return Err(format!(
             "key is not PEM text (starts with '{head}'); a file variable must have type \"file\" and be enabled"
         ));
-    }
+    };
+    // Be lenient about hand-edited files: any number of dashes around BEGIN/END, odd line widths.
+    let label = rest.lines().next().unwrap_or("").trim_matches('-').trim();
+    let body: String = rest
+        .lines()
+        .skip(1)
+        .take_while(|l| !l.trim_start().starts_with('-'))
+        .flat_map(|l| l.split_whitespace())
+        .collect();
+    let wrapped: Vec<&str> = body
+        .as_bytes()
+        .chunks(64)
+        .map(|c| std::str::from_utf8(c).unwrap_or(""))
+        .collect();
+    let pem = format!(
+        "-----BEGIN {label}-----\n{}\n-----END {label}-----\n",
+        wrapped.join("\n")
+    );
+    let pem = pem.as_str();
     let key = RsaPrivateKey::from_pkcs8_pem(pem)
         .or_else(|_| RsaPrivateKey::from_pkcs1_pem(pem))
         .map_err(|e| format!("invalid RSA private key (PKCS#8 or PKCS#1 PEM expected): {e}"))?;
