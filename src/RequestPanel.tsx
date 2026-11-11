@@ -2,6 +2,7 @@ import { migrate } from "./migrate";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
 import KvTable from "./KvTable";
+import { Ico, P } from "./icons";
 import { authorize, cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
 import { METHOD_COLOR, METHODS, type Auth, type KeyValue, type Body, type Method, type RawKind } from "./types";
 
@@ -37,6 +38,7 @@ export default function RequestPanel() {
     r.url = base;
     if (rest.length || q()) r.params = parseQuery(rest.join("?"), r.params);
   }));
+  const [menu, setMenu] = createSignal(false);
   const busy = () => !!sending[key(selected()!)];
   const count = (t: Tab) =>
     t === "Params" ? req().params.filter((x) => x.enabled && x.key).length
@@ -45,12 +47,26 @@ export default function RequestPanel() {
 
   return (
     <div class="flex flex-col h-full min-h-0">
-      <div class="flex gap-2 p-2 border-b border-zinc-800 items-center">
-        <select class={`font-bold w-28 ${METHOD_COLOR[req().method]}`} value={req().method}
-          onChange={(e) => updateRequest((r) => (r.method = e.currentTarget.value as Method))}>
-          <For each={METHODS}>{(m) => <option value={m} class={METHOD_COLOR[m]}>{m}</option>}</For>
-        </select>
-        <div class="flex-1 h-8 bg-zinc-800 border border-zinc-700 rounded px-2 py-1 focus-within:border-emerald-500">
+      <div class="px-5 pt-4 pb-3">
+       <div class="relative flex items-stretch h-12 bg-field border border-edge rounded-xl focus-within:border-emerald-500">
+        <div class="relative">
+          <button class={`flex items-center gap-2 h-full pl-4 pr-3 rounded-l-[11px] font-bold ${METHOD_COLOR[req().method]}`} aria-label="Methode wählen" onClick={() => setMenu(!menu())}>
+            <span>{req().method}</span><Ico d={P.down} size={14} sw={2} class="text-mute" />
+          </button>
+          <Show when={menu()}>
+            <div class="fixed inset-0 z-20" onClick={() => setMenu(false)} />
+            <div class="absolute z-30 top-[54px] left-0 w-44 p-1.5 flex flex-col gap-px bg-pop border border-edge rounded-xl shadow-2xl">
+              <For each={METHODS}>{(m) =>
+                <button class={`flex items-center justify-between h-[34px] px-2.5 rounded-[7px] font-semibold text-xs tracking-wide hover:bg-[#352b42] ${METHOD_COLOR[m]}`}
+                  classList={{ "bg-[#352b42]": m === req().method }}
+                  onClick={() => { setMenu(false); updateRequest((r) => (r.method = m)); }}>
+                  {m}<Ico d={P.check} size={14} sw={2.2} class={`text-[#b9a6d1] ${m === req().method ? "" : "opacity-0"}`} />
+                </button>}</For>
+            </div>
+          </Show>
+        </div>
+        <div class="w-px my-3 bg-edge" />
+        <div class="flex-1 min-w-0 px-4 flex items-center [&>div]:!h-auto [&_.cm-editor]:!h-auto">
           {/* re-mounted on request / env change so {{var}} colours refresh */}
           <For each={[key(selected()!)]}>{() =>
             <CodeEditor singleLine value={shownUrl()} vars={knownVars} placeholder="{{baseUrl}}/v1/resource"
@@ -58,15 +74,17 @@ export default function RequestPanel() {
           </For>
         </div>
         <Show when={busy()} fallback={
-          <button class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded px-5 py-1.5" onClick={send}>Send</button>}>
-          <button class="bg-zinc-700 hover:bg-red-700 rounded px-4 py-1.5" onClick={cancel}>⏳ Cancel</button>
+          <button class="flex items-center gap-2 m-[5px] px-[18px] rounded-lg bg-emerald-600 hover:bg-[#8a74a0] text-white font-semibold" onClick={send}>
+            Send<Ico d={P.send} size={14} sw={2} /></button>}>
+          <button class="flex items-center gap-2 m-[5px] px-4 rounded-lg bg-zinc-700 hover:bg-[#ff7a7a33] hover:text-[#ff9a9a]" onClick={cancel}>Cancel<Ico d={P.x} size={14} sw={2} /></button>
         </Show>
+       </div>
       </div>
 
-      <div class="flex gap-4 px-3 border-b border-zinc-800">
+      <div class="flex gap-0.5 px-5 overflow-x-auto border-b border-line">
         <For each={TABS}>{(t) =>
-          <button class="py-2 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white": tab() === t, "border-transparent text-zinc-400 hover:text-zinc-200": tab() !== t }}
-            onClick={() => setTab(t)}>{t}{count(t) > 0 && <span class="ml-1 text-emerald-400 text-xs">({count(t)})</span>}</button>}
+          <button class="flex items-center gap-1.5 h-[38px] px-3 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === t, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== t }}
+            onClick={() => setTab(t)}>{t}{count(t) > 0 && <span class="px-[7px] py-px rounded-full bg-zinc-800 text-[#c9b8e0] text-[11px]">{count(t)}</span>}</button>}
         </For>
       </div>
 
@@ -82,9 +100,9 @@ export default function RequestPanel() {
           <Match when={tab() === "Body"}><BodyTab /></Match>
           <Match when={tab() === "Scripts"}>
             <div class="flex h-full min-h-0">
-              <div class="shrink-0 border-r border-zinc-800 p-2 space-y-1 text-sm" style={{ width: `${navW()}px` }}>
+              <div class="shrink-0 border-r border-line p-2 space-y-1" style={{ width: `${navW()}px` }}>
                 <For each={[["pre", "Before request", req().pre_script], ["post", "After response", req().post_script]] as const}>{([k, label, v]) =>
-                  <button class="w-full text-left rounded px-2 py-1 hover:bg-zinc-800" classList={{ "bg-zinc-800 text-white": sub() === k, "text-zinc-400": sub() !== k }}
+                  <button class="w-full text-left rounded-lg px-2.5 py-1.5 hover:bg-[#262033]" classList={{ "bg-zinc-800 text-white": sub() === k, "text-mute": sub() !== k }}
                     onClick={() => setSub(k)}>{label}{v.trim() && <span class="ml-1 text-emerald-400 text-xs">●</span>}</button>}
                 </For>
               </div>
@@ -188,7 +206,7 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
           </Show>
           <Show when={o().grant === "authorization_code"}>
             <div class="flex items-center gap-3 px-3">
-              <button class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded px-3 py-1" disabled={getting()}
+              <button class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white rounded-lg px-3 py-1.5" disabled={getting()}
                 onClick={async () => { setGetting(true); setMsg(""); setMsg(await authorize(o())); setGetting(false); }}>{getting() ? "Warte auf Login …" : "Token holen"}</button>
               <span class="text-xs" classList={{ "text-emerald-400": msg() === "Token erhalten", "text-red-400": msg() !== "Token erhalten" }}>{msg()}</span>
             </div>
@@ -245,7 +263,7 @@ function BodyTab() {
           <Match when={body().type === "graphql"}>
             <div class="grid grid-rows-2 h-full">
               <CodeEditor value={b().query} placeholder="query { … }" onChange={(query) => set({ ...b(), query })} />
-              <div class="border-t border-zinc-800"><CodeEditor lang="json" value={b().variables} placeholder="Variables (JSON)" onChange={(variables) => set({ ...b(), variables })} /></div>
+              <div class="border-t border-line"><CodeEditor lang="json" value={b().variables} placeholder="Variables (JSON)" onChange={(variables) => set({ ...b(), variables })} /></div>
             </div>
           </Match>
         </Switch>

@@ -26,9 +26,9 @@ export default function ScopePanel(p: { path: Path }) {
 
   return (
     <div class="flex flex-col h-full min-h-0">
-      <div class="flex gap-4 px-3 border-b border-zinc-800">
+      <div class="flex gap-0.5 px-5 overflow-x-auto border-b border-line">
         <For each={TABS}>{(t) =>
-          <button class="py-2 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white": tab() === t, "border-transparent text-zinc-400 hover:text-zinc-200": tab() !== t }}
+          <button class="h-[38px] px-3 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === t, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== t }}
             onClick={() => setTab(t)}>{t}{dot(t) && <span class="ml-1 text-emerald-400 text-xs">●</span>}</button>}
         </For>
       </div>
@@ -137,7 +137,7 @@ function Runs(p: { requests: () => Row[] }) {
         <Show when={dataName()}><button class="hover:text-white" onClick={() => (setData([]), setDataName(""))}>×</button></Show>
       </div>
       <Show when={err()}><p class="text-xs text-red-400">{err()}</p></Show>
-      <button class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold rounded px-4 py-1.5"
+      <button class="bg-emerald-600 hover:bg-[#8a74a0] disabled:opacity-50 text-white font-semibold rounded-lg px-4 py-1.5"
         disabled={running() || !p.requests().length} onClick={run}>
         {running() ? "Läuft …" : `Alle ${p.requests().length} Requests ausführen${count() > 1 ? ` × ${count()}` : ""}`}
       </button>
@@ -154,8 +154,8 @@ function Runs(p: { requests: () => Row[] }) {
               <Show when={reply(r)} fallback={<td class="text-zinc-500" colSpan={3}>…</td>}>{(rep) => (
                 <Show when={"ok" in rep() ? (rep() as any).ok : undefined} fallback={<td class="text-red-400" colSpan={3}>{(rep() as any).error}</td>}>
                   {(ok) => (<>
-                    <td class={ok().status < 400 ? "text-emerald-400" : "text-red-400"}>{ok().status} {ok().status_text}</td>
-                    <td class="text-zinc-400">{ok().tests.length > 0 && <span classList={{ "text-emerald-400": ok().tests.every((t: { passed: boolean }) => t.passed), "text-red-400": ok().tests.some((t: { passed: boolean }) => !t.passed) }}>
+                    <td class={ok().status < 400 ? "text-ok" : "text-red-400"}>{ok().status} {ok().status_text}</td>
+                    <td class="text-zinc-400">{ok().tests.length > 0 && <span classList={{ "text-ok": ok().tests.every((t: { passed: boolean }) => t.passed), "text-red-400": ok().tests.some((t: { passed: boolean }) => !t.passed) }}>
                       {ok().tests.filter((t: { passed: boolean }) => t.passed).length}/{ok().tests.length} Tests</span>}</td>
                     <td class="text-zinc-400 text-right">{ok().time_ms} ms</td>
                   </>)}

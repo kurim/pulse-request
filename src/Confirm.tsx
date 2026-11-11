@@ -4,12 +4,12 @@ import { confirmReq, setConfirmReq } from "./store";
 export default function Confirm() {
   return (
     <Show when={confirmReq()}>{(c) => (
-      <div class="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={() => setConfirmReq(null)}>
-        <div class="bg-zinc-900 border border-zinc-700 rounded-lg p-4 w-96 space-y-4" onClick={(e) => e.stopPropagation()}>
+      <div class="fixed inset-0 bg-[#0a070f]/60 flex items-center justify-center z-50" onClick={() => setConfirmReq(null)}>
+        <div class="bg-side border border-edge rounded-2xl p-5 w-96 space-y-4 shadow-[0_28px_80px_rgba(5,3,10,0.6)]" onClick={(e) => e.stopPropagation()}>
           <p>{c().msg}</p>
           <div class="flex justify-end gap-2">
-            <button class="px-3 py-1 bg-zinc-800 rounded" onClick={() => setConfirmReq(null)}>Abbrechen</button>
-            <button class="px-3 py-1 bg-red-700 hover:bg-red-600 rounded text-white" onClick={() => { c().ok(); setConfirmReq(null); }}>Löschen</button>
+            <button class="px-3.5 py-1.5 bg-field border border-edge rounded-lg hover:bg-[#262033]" onClick={() => setConfirmReq(null)}>Abbrechen</button>
+            <button class="px-3.5 py-1.5 bg-[#c94a4a] hover:bg-[#d65a5a] rounded-lg text-white" onClick={() => { c().ok(); setConfirmReq(null); }}>Löschen</button>
           </div>
         </div>
       </div>)}

@@ -49,8 +49,8 @@ export interface SendResult {
 }
 
 export const METHOD_COLOR: Record<Method, string> = {
-  GET: "text-emerald-400", POST: "text-amber-400", PUT: "text-sky-400", PATCH: "text-violet-400",
-  DELETE: "text-red-400", HEAD: "text-zinc-400", OPTIONS: "text-zinc-400",
+  GET: "text-[#4fd1c5]", POST: "text-[#f5a524]", PUT: "text-[#5aa9ff]", PATCH: "text-[#b794ff]",
+  DELETE: "text-[#ff7a7a]", HEAD: "text-[#b4abc0]", OPTIONS: "text-[#b4abc0]",
 };
 
 export const newRequest = (name = "Neuer Request"): Item => ({

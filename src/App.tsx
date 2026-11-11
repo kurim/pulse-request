@@ -31,22 +31,21 @@ export default function App() {
     });
   });
   return (<div class="flex flex-col h-full">
-    <TitleBar />
-    <Show when={loaded()} fallback={<div class="p-6 text-zinc-400 flex-1">{loadError() || "Lade Workspace …"}</div>}>
+    <Show when={loaded()} fallback={<><div data-tauri-drag-region class="flex justify-end h-10 pr-2 pt-2 bg-zinc-950"><TitleBar /></div><div class="p-6 text-zinc-400 flex-1">{loadError() || "Lade Workspace …"}</div></>}>
       <div class="flex flex-1 min-h-0">
         <Sidebar />
         <main class="flex-1 min-w-0 flex flex-col">
           <TabBar />
           <Show when={currentRequest()} fallback={
             <Show when={currentNode()} fallback={
-              <div class="m-auto text-zinc-500 text-center">Wähle links einen Request oder lege einen neuen an.<br />
+              <div data-tauri-drag-region class="m-auto text-mute text-center">Wähle links einen Request oder lege einen neuen an.<br />
                 <span class="text-xs">Workspace: {workspacePath()}</span></div>}>
               <For each={[selected()!.join(".")]}>{() => <ScopePanel path={selected()!} />}</For>
             </Show>}>
             {/* re-keyed per request so editors start fresh */}
             <For each={[selected()!.join(".")]}>{() => (<>
               <div class="min-h-24 shrink-0" style={{ height: `${reqH()}px`, "max-height": "70%" }}><RequestPanel /></div>
-              <Splitter dir="y" onDrag={(d) => setReqH(clamp(reqH() + d, 96, 2000))} class="border-t border-zinc-800" />
+              <Splitter dir="y" onDrag={(d) => setReqH(clamp(reqH() + d, 96, 2000))} class="border-t border-line" />
               <div class="flex-1 min-h-24"><ResponsePanel /></div>
             </>)}</For>
           </Show>
