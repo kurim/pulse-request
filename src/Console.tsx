@@ -5,20 +5,24 @@ import { METHOD_COLOR } from "./types";
 
 const statusColor = (s: number) => (s < 300 ? "text-emerald-400" : s < 400 ? "text-sky-400" : s < 500 ? "text-amber-400" : "text-red-400");
 
-function Section(p: { title: string; rows?: [string, string][]; text?: string }) {
+function Fold(p: { title: string; children: any }) {
+  const [open, setOpen] = createSignal(false);
   return (
-    <Show when={p.rows?.length || p.text}>
-      <div class="mt-1.5 text-zinc-400">{p.title}</div>
-      <Show when={p.rows} fallback={<pre class="whitespace-pre-wrap break-all text-zinc-200 max-h-48 overflow-auto">{p.text}</pre>}>
-        <For each={p.rows}>{([k, v]) => <div class="break-all"><span class="text-zinc-400">{k}: </span>{v}</div>}</For>
-      </Show>
-    </Show>
+    <div>
+      <div class="cursor-pointer text-zinc-300 select-none" onClick={() => setOpen(!open())}>{open() ? "▾" : "▸"} {p.title}</div>
+      <Show when={open()}><div class="pl-4 pb-1">{p.children}</div></Show>
+    </div>
   );
 }
 
+const Rows = (p: { rows: [string, string][] }) =>
+  <For each={p.rows} fallback={<span class="text-zinc-500">(leer)</span>}>{([k, v]) => <div class="break-all"><span class="text-zinc-400">{k}: </span>{v}</div>}</For>;
+
+const pretty = (b: string) => { try { return JSON.stringify(JSON.parse(b), null, 2); } catch { return b; } };
+const Text = (p: { t: string }) => <pre class="whitespace-pre-wrap break-all text-zinc-200 max-h-64 overflow-auto">{p.t ? pretty(p.t) : <span class="text-zinc-500">(leer)</span>}</pre>;
+
 function Entry(p: { e: ConsoleEntry }) {
   const [open, setOpen] = createSignal(false);
-  const [net, setNet] = createSignal(false);
   const r = () => p.e.res;
   return (
     <div class="border-b border-zinc-800 px-3 py-1">
@@ -39,15 +43,16 @@ function Entry(p: { e: ConsoleEntry }) {
       </Show>
       <Show when={open() && r()}>
         <div class="pl-5 mt-1">
-          <div class="cursor-pointer text-zinc-300 select-none" onClick={() => setNet(!net())}>{net() ? "▾" : "▸"} Network</div>
-          <Show when={net()}>
-            <div class="pl-4">
-              <Section title="Request Headers" rows={r()!.sent.headers} />
-              <Section title="Request Body" text={r()!.sent.body} />
-              <Section title="Response Headers" rows={r()!.headers} />
-              <Section title="Response Body" text={r()!.body} />
-            </div>
-          </Show>
+          <Fold title="Network">
+            <div><span class="text-zinc-400">Request: </span>{r()!.sent.method} {r()!.sent.url}</div>
+            <div><span class="text-zinc-400">Status: </span>{r()!.status} {r()!.status_text}</div>
+            <div><span class="text-zinc-400">Zeit: </span>{r()!.time_ms} ms</div>
+            <div><span class="text-zinc-400">Größe: </span>{r()!.size} B</div>
+          </Fold>
+          <Fold title="Request Headers"><Rows rows={r()!.sent.headers} /></Fold>
+          <Fold title="Request Body"><Text t={r()!.sent.body} /></Fold>
+          <Fold title="Response Headers"><Rows rows={r()!.headers} /></Fold>
+          <Fold title="Response Body"><Text t={r()!.body} /></Fold>
         </div>
       </Show>
     </div>
