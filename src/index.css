@@ -42,7 +42,7 @@ button:focus-visible { outline: 2px solid #a58fc2; outline-offset: -2px; }
 button { @apply cursor-pointer; }
 
 .cm-api-hover { max-width: 420px; padding: 4px 8px; font-size: 12px; }
-.cm-api-hover code { display: block; font-family: ui-monospace, monospace; color: #B09BB8; white-space: pre-wrap; }
+.cm-api-hover code { display: block; word-break: break-all; font-family: ui-monospace, monospace; color: #B09BB8; white-space: pre-wrap; }
 .cm-api-hover div { margin-top: 2px; opacity: .8; }
 
 /* Themed scrollbars (WebView2/Chromium) */
