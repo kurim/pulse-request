@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { GLOBALS, addItem, askConfirm, deleteEnv, exportEnv, setEditEnvName, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
+import { GLOBALS, addItem, askConfirm, duplicateItem, deleteEnv, exportEnv, setEditEnvName, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
 import { clamp, persisted, Splitter } from "./Resize";
 import logo from "./assets/logo.png";
 import { Ico, IconBtn, P } from "./icons";
@@ -130,6 +130,7 @@ export default function Sidebar() {
             <button class={mi} onClick={go(() => exportBundle(false, path))}>Export: .pulse.json</button>
             <button class={mi} onClick={go(() => exportOpenApi(true, path))}>Export: OpenAPI YAML</button>
             <button class={mi} onClick={go(() => exportOpenApi(false, path))}>Export: OpenAPI JSON</button>
+            <Show when={path.length}><button class={`${mi} flex justify-between`} onClick={go(() => duplicateItem(path))}>{t("Duplizieren", "Duplicate")}<span class="text-mute">Ctrl+D</span></button></Show>
             <button class={`${mi} text-red-400`} onClick={go(() => removeItem(path))}>{t("Löschen", "Delete")}</button>
           </div>
         </>);
