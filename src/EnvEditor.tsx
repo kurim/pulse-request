@@ -3,7 +3,7 @@ import { createSignal, For, Show } from "solid-js";
 import { produce } from "solid-js/store";
 import Select from "./Select";
 import KvTable from "./KvTable";
-import { askConfirm, deleteEnv, editEnvName, renameEnvBinding, setEditingEnvs, setEnvName, envName, ws, setWs } from "./store";
+import { askConfirm, deleteEnv, exportEnv, editEnvName, renameEnvBinding, setEditingEnvs, setEnvName, envName, ws, setWs } from "./store";
 
 export default function EnvEditor() {
   const [idx, setIdx] = createSignal(Math.max(0, ws.environments.findIndex((e) => e.name === (editEnvName() || envName()))));
@@ -22,6 +22,7 @@ export default function EnvEditor() {
               const old = env().name; const n = e.currentTarget.value.trim() || old;
               setWs("environments", idx(), "name", n); renameEnvBinding(old, n); if (envName() === old) setEnvName(n);
             }} />
+            <button class="px-3.5 h-[38px] bg-field border border-edge rounded-[9px] hover:bg-[#262033]" onClick={() => exportEnv(env().name)}>{t("Export", "Export")}</button>
             <button class="px-3.5 h-[38px] bg-field border border-edge rounded-[9px] text-[#ff9a9a] hover:bg-[#262033]" onClick={() => {
               const gone = env().name;
               askConfirm(t(`Environment „${gone}“ wirklich löschen?`, `Really delete environment "${gone}"?`), () => { deleteEnv(gone); setIdx(0); });

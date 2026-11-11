@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { GLOBALS, addItem, askConfirm, duplicateItem, deleteEnv, exportEnv, setEditEnvName, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
+import { addItem, duplicateItem, dragging, dropTarget, editTree, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, ws, type DropPos, type Path } from "./store";
 import { clamp, persisted, Splitter } from "./Resize";
 import logo from "./assets/logo.png";
 import { Ico, IconBtn, P } from "./icons";
@@ -8,12 +8,10 @@ import { setSettingsOpen } from "./Settings";
 import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
 const [ctx, setCtx] = createSignal<{ x: number; y: number; path: Path } | null>(null);
-const [envCtx, setEnvCtx] = createSignal<{ x: number; y: number; name: string } | null>(null);
 const onCtx = (path: Path) => (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); setCtx({ x: e.clientX, y: e.clientY, path }); };
 
 const [opened, setOpened] = persisted<string[]>("pulse.openFolders", []); // shortcut: keyed by index path, moving items can shift state
 const [sideW, setSideW] = persisted("pulse.sidebarW", 256);
-const [envOpen, setEnvOpen] = persisted("pulse.envOpen", true);
 
 const eq = (a: Path | null, b: Path) => !!a && key(a) === key(b);
 
@@ -135,39 +133,6 @@ export default function Sidebar() {
           </div>
         </>);
       }}</Show>
-      <Show when={envCtx()}>{(c) => {
-        const mi = "block w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#352b42]";
-        const name = c().name; // read once: c() is stale after setEnvCtx(null)
-        const go = (f: () => unknown) => () => { setEnvCtx(null); f(); };
-        return (<>
-          <div class="fixed inset-0 z-20" onClick={() => setEnvCtx(null)} onContextMenu={(e) => { e.preventDefault(); setEnvCtx(null); }} />
-          <div class="fixed z-30 bg-pop border border-edge rounded-xl shadow-2xl p-1.5 text-xs min-w-48" style={{ left: `${c().x}px`, top: `${c().y}px` }}>
-            <button class={mi} onClick={go(() => setEnvName(envName() === name ? "" : name))}>{envName() === name ? t("Deaktivieren", "Deactivate") : t("Aktivieren", "Activate")}</button>
-            <button class={mi} onClick={go(() => { setEditEnvName(name); setEditingEnvs(true); })}>{t("Bearbeiten", "Edit")}</button>
-            <button class={mi} onClick={go(() => exportEnv(name))}>Export: .json</button>
-            <Show when={name !== GLOBALS}>
-              <button class={`${mi} text-red-400`} onClick={go(() => askConfirm(t(`Environment „${name}“ wirklich löschen?`, `Really delete environment "${name}"?`), () => deleteEnv(name)))}>{t("Löschen", "Delete")}</button>
-            </Show>
-          </div>
-        </>);
-      }}</Show>
-      <div class="border-t border-line max-h-[40%] flex flex-col">
-        <div class={head}>
-          <span class="cursor-pointer hover:text-white" onClick={() => setEnvOpen(!envOpen())}><Ico d={envOpen() ? P.down : P.right} size={13} sw={2} class="inline -mt-0.5" /> Environments</span>
-          <IconBtn d={P.gear} title={t("Environments bearbeiten", "Edit environments")} size={16} onClick={() => { setEditEnvName(""); setEditingEnvs(true); }} />
-        </div>
-        <Show when={envOpen()}>
-          <div class="overflow-auto px-2 pb-2">
-            <For each={ws.environments}>{(e) => (
-              <div class="flex items-center gap-2 px-2.5 h-7 rounded-md cursor-pointer text-[#d6d0de] hover:bg-[#262033]" classList={{ "bg-zinc-800! text-white": envName() === e.name }}
-                onContextMenu={(ev) => { ev.preventDefault(); setEnvCtx({ x: ev.clientX, y: ev.clientY, name: e.name }); }}
-                title={envName() === e.name ? t("Aktiv, Klick zum Deaktivieren", "Active, click to deactivate") : t("Aktivieren", "Activate")} onClick={() => setEnvName(envName() === e.name ? "" : e.name)}>
-                <span class="truncate flex-1">{e.name === GLOBALS ? "Globals" : e.name}</span>
-                <Show when={envName() === e.name}><span class="w-[7px] h-[7px] rounded-full bg-ok" /></Show>
-              </div>)}</For>
-          </div>
-        </Show>
-      </div>
       <button class="flex items-center gap-2.5 px-4 h-10 shrink-0 border-t border-line text-mute hover:text-[#e8e5eb] hover:bg-[#262033]" onClick={() => setSettingsOpen(true)}>
         <Ico d={P.gear} size={16} />{t("Einstellungen", "Settings")}
       </button>
