@@ -41,7 +41,7 @@ function Node(p: { item: Item; path: Path; depth: number }) {
   const open = () => opened().includes(k);
   const setOpen = (v: boolean) => setOpened(v ? [...opened().filter((x) => x !== k), k] : opened().filter((x) => x !== k));
   const [renaming, setRenaming] = createSignal(false);
-  const row = "group flex items-center gap-2 pr-1.5 h-[34px] cursor-pointer hover:bg-[#262033] rounded-lg text-[#d6d0de]";
+  const row = "group flex items-center gap-2 pr-1.5 h-7 cursor-pointer hover:bg-[#262033] rounded-md text-[#d6d0de]";
   const mark = () => {
     const t = dropTarget();
     return t && eq(t.path, p.path) ? t.pos : null;
@@ -87,8 +87,8 @@ function ShareMenu() {
       <Show when={open()}>
         <div class="absolute left-2 right-2 top-[104px] z-10 bg-pop border border-edge rounded-xl shadow-2xl p-1.5 text-xs">
           <button class={item} onClick={run(importFile)}>Importieren (OpenAPI, Postman, .pulse.json)</button>
-          <button class={item} onClick={run(() => exportBundle(false))}>Export: Collection (.pulse.json)</button>
-          <button class={item} onClick={run(() => exportBundle(true))}>Export: Collection + Environments</button>
+          <button class={item} onClick={run(() => exportBundle(false))}>Export: nur Collection (.pulse.json)</button>
+          <button class={item} onClick={run(() => exportBundle(true))}>Export: Collection + Environments (.pulse.json)</button>
           <button class={item} onClick={run(() => exportOpenApi(true))}>Export: OpenAPI YAML</button>
           <button class={item} onClick={run(() => exportOpenApi(false))}>Export: OpenAPI JSON</button>
         </div>
@@ -114,7 +114,7 @@ export default function Sidebar() {
           <IconBtn d={P.folderPlus} title="Neuer Ordner" onClick={() => addItem(null, { kind: "folder", name: "Neuer Ordner", items: [], scope: emptyScope() })} />
         </span>
       </div>
-      <div class="flex-1 overflow-auto px-2 py-1 space-y-0.5" onDragOver={(e) => dragging() && e.preventDefault()}
+      <div class="flex-1 overflow-auto px-2 py-1" onDragOver={(e) => dragging() && e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); const f = dragging(); if (f) moveItem(f, null, "into"); setDragging(null); setDropTarget(null); }}>
         <For each={ws.collection.items}>{(it, i) => <Node item={it} path={[i()]} depth={0} />}</For>
       </div>
@@ -154,9 +154,9 @@ export default function Sidebar() {
           <IconBtn d={P.gear} title="Environments bearbeiten" size={16} onClick={() => { setEditEnvName(""); setEditingEnvs(true); }} />
         </div>
         <Show when={envOpen()}>
-          <div class="overflow-auto px-2 pb-2 space-y-0.5">
+          <div class="overflow-auto px-2 pb-2">
             <For each={ws.environments}>{(e) => (
-              <div class="flex items-center gap-2 px-2.5 h-8 rounded-lg cursor-pointer text-[#d6d0de] hover:bg-[#262033]" classList={{ "bg-zinc-800! text-white": envName() === e.name }}
+              <div class="flex items-center gap-2 px-2.5 h-7 rounded-md cursor-pointer text-[#d6d0de] hover:bg-[#262033]" classList={{ "bg-zinc-800! text-white": envName() === e.name }}
                 onContextMenu={(ev) => { ev.preventDefault(); setEnvCtx({ x: ev.clientX, y: ev.clientY, name: e.name }); }}
                 title={envName() === e.name ? "Aktiv, Klick zum Deaktivieren" : "Aktivieren"} onClick={() => setEnvName(envName() === e.name ? "" : e.name)}>
                 <span class="truncate flex-1">{e.name === GLOBALS ? "Globals" : e.name}</span>

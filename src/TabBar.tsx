@@ -8,7 +8,7 @@ import { Ico, P } from "./icons";
 export default function TabBar() {
   return (
     <div data-tauri-drag-region class="flex items-end justify-between gap-3 min-h-[46px] pl-3 pr-2 pt-2 bg-zinc-950 shrink-0 select-none">
-      <div class="flex items-end gap-0.5 overflow-x-auto min-w-0">
+      <div class="flex items-end gap-0.5 overflow-x-auto overflow-y-hidden min-w-0">
         <For each={tabs()}>{(p) => {
           const req = () => itemAt(p);
           const name = () => req()?.name ?? nodeAt(p)?.name;

@@ -1,8 +1,9 @@
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PhysicalSize } from "@tauri-apps/api/dpi";
 import { invoke } from "@tauri-apps/api/core";
-import { envName, setEditEnvName, setEditingEnvs } from "./store";
+import { addEnv, envName, GLOBALS, setEditEnvName, setEditingEnvs, setEnvName, ws } from "./store";
+import { Popup, placeBelow, popupItem } from "./Select";
 import { Ico, P } from "./icons";
 
 const KEY = "pulse.proxy";
@@ -40,6 +41,8 @@ export default function TitleBar() {
     onCleanup(un);
   });
   const [open, setOpen] = createSignal(false);
+  const [envMenu, setEnvMenu] = createSignal<ReturnType<typeof placeBelow> | null>(null);
+  const pick = (f: () => void) => () => { setEnvMenu(null); f(); };
   const [err, setErr] = createSignal("");
   const setProxy = async (url: string) => {
     try { await invoke("set_proxy", { url }); localStorage.setItem(KEY, url); setErr(""); setOpen(false); }
@@ -48,12 +51,22 @@ export default function TitleBar() {
   const btn = "w-8 h-[30px] grid place-items-center rounded-[7px] text-mute hover:bg-[#2f2640] hover:text-[#e8e5eb]";
   return (
     <div class="flex items-center gap-1.5 pb-[5px] shrink-0 select-none">
-      <button class="flex items-center gap-2 h-[30px] px-2.5 rounded-lg bg-card border border-zinc-800 hover:bg-[#262033]" title="Umgebungen bearbeiten"
-        onClick={() => { setEditEnvName(""); setEditingEnvs(true); }}>
+      <button class="flex items-center gap-2 h-[30px] px-2.5 rounded-lg bg-card border border-zinc-800 hover:bg-[#262033]" title="Umgebung wählen"
+        onClick={(e) => setEnvMenu(placeBelow(e.currentTarget))}>
         <span class="w-[7px] h-[7px] rounded-full" classList={{ "bg-ok": !!envName(), "bg-zinc-600": !envName() }} />
         <span class="max-w-36 truncate">{envName() || "Keine Umgebung"}</span>
         <Ico d={P.down} size={13} class="text-mute" />
       </button>
+      <Show when={envMenu()}>{(a) => (
+        <Popup at={{ ...a(), x: Math.min(a().x, innerWidth - 232), w: 220 }} onClose={() => setEnvMenu(null)}>
+          <button class={popupItem} onClick={pick(() => setEnvName(""))}><span class="text-mute">Keine Umgebung</span><Ico d={P.check} size={14} sw={2.2} class={`text-[#b9a6d1] ${envName() ? "opacity-0" : ""}`} /></button>
+          <For each={ws.environments}>{(e) => (
+            <button class={popupItem} onClick={pick(() => setEnvName(e.name))}><span class="truncate">{e.name === GLOBALS ? "Globals" : e.name}</span>
+              <Ico d={P.check} size={14} sw={2.2} class={`text-[#b9a6d1] ${envName() === e.name ? "" : "opacity-0"}`} /></button>)}</For>
+          <div class="h-px my-1 bg-edge" />
+          <button class={popupItem} onClick={pick(() => { const n = addEnv(); setEnvName(n); setEditEnvName(n); setEditingEnvs(true); })}><span>Hinzufügen …</span><Ico d={P.plus} size={14} sw={2} class="text-mute" /></button>
+          <button class={popupItem} onClick={pick(() => { setEditEnvName(""); setEditingEnvs(true); })}><span>Bearbeiten …</span><Ico d={P.gear} size={14} class="text-mute" /></button>
+        </Popup>)}</Show>
       <div class="relative">
         <button class="h-[30px] px-2.5 rounded-lg text-zinc-400 hover:bg-[#262033]" title="Proxy-Einstellung"
           classList={{ "text-emerald-400!": !!saved() }} onClick={() => setOpen(!open())}>Proxy</button>

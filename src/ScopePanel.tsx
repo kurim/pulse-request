@@ -1,3 +1,4 @@
+import Select from "./Select";
 import { createSignal, For, Match, Show, Switch } from "solid-js";
 import KvTable from "./KvTable";
 import { AuthEditor, Script } from "./RequestPanel";
@@ -26,7 +27,7 @@ export default function ScopePanel(p: { path: Path }) {
 
   return (
     <div class="flex flex-col h-full min-h-0">
-      <div class="flex gap-0.5 px-5 overflow-x-auto border-b border-line">
+      <div class="flex gap-0.5 px-5 overflow-x-auto overflow-y-hidden border-b border-line">
         <For each={TABS}>{(t) =>
           <button class="h-[38px] px-3 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === t, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== t }}
             onClick={() => setTab(t)}>{t}{dot(t) && <span class="ml-1 text-emerald-400 text-xs">●</span>}</button>}
@@ -45,10 +46,8 @@ export default function ScopePanel(p: { path: Path }) {
               </div>
               <label class="flex items-center gap-2 text-sm text-zinc-300">
                 Standard-Environment
-                <select value={scope().environment ?? ""} onChange={(e) => upd((s) => (s.environment = e.currentTarget.value || undefined))}>
-                  <option value="">– keine –</option>
-                  <For each={ws.environments.filter((e) => e.name !== GLOBALS)}>{(e) => <option value={e.name}>{e.name}</option>}</For>
-                </select>
+                <Select class="min-w-44" value={scope().environment ?? ""} onChange={(v) => upd((s) => (s.environment = v || undefined))}
+                  options={[["", "– keine –"], ...ws.environments.filter((e) => e.name !== GLOBALS).map((e) => [e.name, e.name] as [string, string])]} />
                 <span class="text-xs text-zinc-500">wird beim Arbeiten in dieser Collection automatisch aktiv</span>
               </label>
               <textarea class="w-full h-48 text-sm" placeholder="Beschreibung hinzufügen, damit andere die Collection verstehen …"

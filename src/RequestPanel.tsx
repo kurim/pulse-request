@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { createResource, createSignal, For, Match, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
 import KvTable from "./KvTable";
+import Select from "./Select";
 import { Ico, P } from "./icons";
 import { authorize, cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
 import { METHOD_COLOR, METHODS, type Auth, type KeyValue, type Body, type Method, type RawKind } from "./types";
@@ -82,7 +83,7 @@ export default function RequestPanel() {
        </div>
       </div>
 
-      <div class="flex gap-0.5 px-5 overflow-x-auto border-b border-line">
+      <div class="flex gap-0.5 px-5 overflow-x-auto overflow-y-hidden border-b border-line">
         <For each={TABS}>{(t) =>
           <button class="flex items-center gap-1.5 h-[38px] px-3 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === t, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== t }}
             onClick={() => setTab(t)}>{t}{count(t) > 0 && <span class="px-[7px] py-px rounded-full bg-zinc-800 text-[#c9b8e0] text-[11px]">{count(t)}</span>}</button>}
@@ -160,17 +161,14 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
   const type = () => auth().type;
   return (
     <div class="p-3 space-y-3 max-w-xl">
-      <select value={type()} onChange={(e) => {
-        const t = e.currentTarget.value as Auth["type"];
+      <Select class="min-w-56" value={type()} options={[...(p.inherit ? [["inherit", p.inheritLabel ?? "Von Ordner/Collection erben"] as [string, string]] : []),
+        ["none", "Keine Authentifizierung"], ["bearer", "Bearer Token"], ["basic", "Basic Auth"], ["api_key", "API Key"], ["oauth2", "OAuth 2.0"]]} onChange={(v) => {
+        const t = v as Auth["type"];
         set(t === "none" ? { type: "none" } : t === "inherit" ? { type: "inherit" } : t === "bearer" ? { type: "bearer", token: "" }
           : t === "basic" ? { type: "basic", username: "", password: "" }
           : t === "oauth2" ? { type: "oauth2", grant: "client_credentials", token_url: "", client_id: "", client_secret: "", scope: "", username: "", password: "", auth_url: "", redirect_uri: "" }
           : { type: "api_key", key: "", value: "", in_header: true });
-      }}>
-        <Show when={p.inherit}><option value="inherit">{p.inheritLabel ?? "Von Ordner/Collection erben"}</option></Show>
-        <option value="none">Keine Authentifizierung</option><option value="bearer">Bearer Token</option>
-        <option value="basic">Basic Auth</option><option value="api_key">API Key</option><option value="oauth2">OAuth 2.0</option>
-      </select>
+      }} />
       <Show when={auth().type === "bearer"}>
         <Field label="Token" value={(auth() as any).token} onInput={(token) => set({ type: "bearer", token })} />
       </Show>
@@ -181,9 +179,8 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
       <Show when={auth().type === "api_key"}>
         <Field label="Key" value={(auth() as any).key} onInput={(k) => set({ ...(auth() as any), key: k })} />
         <Field label="Value" value={(auth() as any).value} onInput={(value) => set({ ...(auth() as any), value })} />
-        <select value={(auth() as any).in_header ? "h" : "q"} onChange={(e) => set({ ...(auth() as any), in_header: e.currentTarget.value === "h" })}>
-          <option value="h">Als Header</option><option value="q">Als Query-Parameter</option>
-        </select>
+        <Select class="min-w-56" value={(auth() as any).in_header ? "h" : "q"} options={[["h", "Als Header"], ["q", "Als Query-Parameter"]]}
+          onChange={(v) => set({ ...(auth() as any), in_header: v === "h" })} />
       </Show>
       <Show when={auth().type === "oauth2"}>{(() => {
         const [getting, setGetting] = createSignal(false);
@@ -191,9 +188,8 @@ export function AuthEditor(p: { auth: Auth; set: (a: Auth) => void; inherit?: bo
         const o = () => auth() as Extract<Auth, { type: "oauth2" }>;
         const f = (k: keyof Extract<Auth, { type: "oauth2" }>) => (v: string) => set({ ...o(), [k]: v } as Auth);
         return (<>
-          <select value={o().grant} onChange={(e) => set({ ...o(), grant: e.currentTarget.value as Extract<Auth, { type: "oauth2" }>["grant"] })}>
-            <option value="client_credentials">Client Credentials</option><option value="password">Password</option><option value="authorization_code">Authorization Code (PKCE)</option>
-          </select>
+          <Select class="min-w-56" value={o().grant} options={[["client_credentials", "Client Credentials"], ["password", "Password"], ["authorization_code", "Authorization Code (PKCE)"]]}
+            onChange={(v) => set({ ...o(), grant: v as Extract<Auth, { type: "oauth2" }>["grant"] })} />
           <Show when={o().grant === "authorization_code"}>
             <Field label="Authorization-URL" value={o().auth_url ?? ""} onInput={f("auth_url")} />
             <Field label="Redirect-URI" value={o().redirect_uri ?? ""} onInput={f("redirect_uri")} />
@@ -239,9 +235,7 @@ function BodyTab() {
           <label class="flex items-center gap-1 cursor-pointer"><input type="radio" class="!p-0 accent-emerald-500" checked={body().type === t} onChange={() => choose(t)} />{label}</label>}
         </For>
         <Show when={body().type === "raw"}>
-          <select value={b().kind} onChange={(e) => set({ ...b(), kind: e.currentTarget.value as RawKind })}>
-            <option value="json">JSON</option><option value="text">Text</option><option value="xml">XML</option>
-          </select>
+          <Select class="w-28" value={b().kind} options={[["json", "JSON"], ["text", "Text"], ["xml", "XML"]]} onChange={(v) => set({ ...b(), kind: v as RawKind })} />
         </Show>
       </div>
       <div class="flex-1 min-h-0 overflow-auto">

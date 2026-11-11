@@ -1,5 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
 import { produce } from "solid-js/store";
+import Select from "./Select";
 import KvTable from "./KvTable";
 import { askConfirm, deleteEnv, editEnvName, renameEnvBinding, setEditingEnvs, setEnvName, envName, ws, setWs } from "./store";
 
@@ -10,9 +11,7 @@ export default function EnvEditor() {
     <div class="fixed inset-0 bg-[#0a070f]/60 flex items-start justify-center pt-[12vh] px-4 z-10" onClick={() => setEditingEnvs(false)}>
       <div class="bg-side border border-edge rounded-2xl w-[760px] max-w-full h-[520px] max-h-[80vh] flex flex-col shadow-[0_28px_80px_rgba(5,3,10,0.6)]" onClick={(e) => e.stopPropagation()}>
         <div class="flex items-center flex-wrap gap-2 p-5 pb-3">
-          <select class="!h-[38px] !rounded-[9px]" value={idx()} onChange={(e) => setIdx(+e.currentTarget.value)}>
-            <For each={ws.environments}>{(e, i) => <option value={i()}>{e.name}</option>}</For>
-          </select>
+          <Select class="!h-[38px] !rounded-[9px] min-w-36" value={String(idx())} options={ws.environments.map((e, i) => [String(i), e.name])} onChange={(v) => setIdx(+v)} />
           <button class="px-3 h-[38px] bg-field border border-edge rounded-[9px] hover:bg-[#262033]" onClick={() => {
             setWs("environments", produce((l) => { l.push({ name: `Env ${l.length + 1}`, variables: [] }); }));
             setIdx(ws.environments.length - 1);
