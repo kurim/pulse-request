@@ -99,6 +99,7 @@ pub fn resolve(req: &Request, vars: &Vars) -> Request {
         post_script: String::new(),
         description: String::new(),
         timeout_secs: req.timeout_secs,
+        disabled_defaults: req.disabled_defaults.clone(),
     }
 }
 

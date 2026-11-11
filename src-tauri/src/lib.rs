@@ -98,6 +98,7 @@ fn sent(req: &Request, vars: &HashMap<String, String>) -> Sent {
             .iter()
             .filter(|h| h.enabled)
             .map(|h| (h.key.clone(), h.value.clone()))
+            .chain(pulse_core::applied_defaults(&r))
             .collect(),
         body,
     }
@@ -491,10 +492,17 @@ pub fn run() {
             set_proxy,
             oauth_authorize,
             send_request,
-            cancel_request
+            cancel_request,
+            default_headers
         ])
         .run(tauri::generate_context!())
         .expect("error while running PulseRequest");
+}
+
+/// Auto-generated headers for the Headers tab.
+#[tauri::command]
+fn default_headers(body: pulse_core::Body) -> Vec<pulse_core::DefaultHeader> {
+    pulse_core::default_headers(&body)
 }
 
 #[cfg(test)]

@@ -205,6 +205,9 @@ pub struct Request {
     /// Request timeout in seconds; `None` = 60 s default, `0` = no timeout.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout_secs: Option<u64>,
+    /// Lowercase names of auto-generated default headers (see `http::default_headers`) the user switched off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub disabled_defaults: Vec<String>,
 }
 
 impl Request {
@@ -221,6 +224,7 @@ impl Request {
             post_script: String::new(),
             description: String::new(),
             timeout_secs: None,
+            disabled_defaults: vec![],
         }
     }
 }

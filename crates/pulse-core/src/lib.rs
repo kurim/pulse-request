@@ -8,7 +8,9 @@ pub mod postman;
 pub mod storage;
 pub mod vars;
 
-pub use http::{client, client_with_proxy, execute, Client};
+pub use http::{
+    applied_defaults, client, client_with_proxy, default_headers, execute, Client, DefaultHeader,
+};
 pub use model::*;
 
 #[derive(Debug, thiserror::Error)]
