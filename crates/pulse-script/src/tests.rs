@@ -186,3 +186,50 @@ fn non_pem_key_error_names_the_problem() {
     .to_string();
     assert!(e.contains("not PEM text") && e.contains(r"C:\tools"), "{e}");
 }
+
+#[test]
+fn legacy_postman_api_and_pr_alias() {
+    let mut s = state();
+    s.response = Some(Response {
+        status: 200,
+        status_text: "OK".into(),
+        headers: vec![("Content-Type".into(), "application/json".into())],
+        body: br#"{"result":{"seed":"abc"}}"#.to_vec(),
+        time_ms: 3,
+    });
+    s.url = "https://api.example.com:8443/path?q=1".into();
+    let o = run(
+        r#"var jsonData = JSON.parse(responseBody);
+           var url = pm.request.url.toString();
+           var baseUrl = url.match(/(http[s]?:\/\/[^/]+)/)[1];
+           pm.setEnvironmentVariable("ASUS-Token", jsonData.result.seed);
+           postman.setGlobalVariable("g", "1");
+           pr.environment.set("baseUrl", baseUrl);
+           tests["status is 200"] = responseCode.code === 200;
+           tests["bad"] = false;
+           environment["direct"] = responseHeaders["Content-Type"];"#,
+        s,
+    )
+    .unwrap();
+    let e = &o.state.environment;
+    assert_eq!(e["ASUS-Token"], "abc");
+    assert_eq!(e["baseUrl"], "https://api.example.com:8443");
+    assert_eq!(e["direct"], "application/json");
+    assert_eq!(o.state.globals["g"], "1");
+    let t: Vec<_> = o
+        .tests
+        .iter()
+        .map(|t| (t.name.as_str(), t.passed))
+        .collect();
+    assert_eq!(t, [("status is 200", true), ("bad", false)]);
+}
+
+#[test]
+fn user_scripts_may_redeclare_legacy_names() {
+    let o = run(
+        r#"const request = pm.request; let tests = 1; const environment = {a: 1}; var responseBody = "x"; const postman = 2;
+           pm.environment.set("ok", String(tests + environment.a));"#,
+        state(),
+    );
+    assert_eq!(o.unwrap().state.environment["ok"], "2");
+}
