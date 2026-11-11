@@ -1,4 +1,5 @@
 import { Index } from "solid-js";
+import { invoke } from "@tauri-apps/api/core";
 import type { KeyValue } from "./types";
 
 const HEADERS = ["Accept", "Accept-Language", "Authorization", "Cache-Control", "Content-Type", "Cookie", "If-None-Match", "Origin", "Referer", "User-Agent", "X-Requested-With"];
@@ -34,9 +35,13 @@ export default function KvTable(p: {
               onChange={(e) => set(i, { enabled: e.currentTarget.checked })} />
             <input class={cell} list={p.suggestHeaders ? "hdrs" : undefined} value={r()?.key ?? ""} placeholder={r() ? "" : "Key"}
               onInput={(e) => set(i, { key: e.currentTarget.value })} />
-            <input class={cell} type={r()?.kind === "secret" ? "password" : "text"} autocomplete="off"
-              value={r()?.value ?? ""} placeholder={r()?.kind === "file" ? "Pfad zur Datei (z. B. C:\\tmp\\key.pem)" : r() ? "" : "Value"}
-              onInput={(e) => set(i, { value: e.currentTarget.value })} />
+            <div class="flex min-w-0">
+              <input class={cell + " flex-1 min-w-0"} type={r()?.kind === "secret" ? "password" : "text"} autocomplete="off"
+                value={r()?.value ?? ""} placeholder={r()?.kind === "file" ? "Pfad zur Datei (z. B. C:\\tmp\\key.pem)" : r() ? "" : "Value"}
+                onInput={(e) => set(i, { value: e.currentTarget.value })} />
+              {r()?.kind === "file" && <button class="px-2 text-zinc-400 hover:text-white" title="Datei auswählen"
+                onClick={async () => { const f = await invoke<string | null>("pick_file"); if (f) set(i, { value: f }); }}>…</button>}
+            </div>
             {p.description && <input class={cell} value={r()?.description ?? ""}
               onInput={(e) => set(i, { description: e.currentTarget.value })} />}
             {p.kinds && <select class={cell} disabled={!r()} value={r()?.kind ?? "text"}
