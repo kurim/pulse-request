@@ -509,6 +509,18 @@ fn app_ready(app: tauri::AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // Position/size/maximized of the main window only. Not VISIBLE (app_ready shows it after load),
+        // not DECORATIONS (custom title bar), never the splash.
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .with_denylist(&["splash"])
+                .build(),
+        )
         .setup(|app| {
             // PULSE_WORKSPACE lets you point the app at a git checkout of a collection.
             let data = app.path().app_data_dir()?;
