@@ -103,6 +103,18 @@ export const knownVars = () => {
   return new Set([...inherited, ...(activeEnv()?.variables ?? [])].filter((v) => v.enabled).map((v) => v.key));
 };
 
+/** Value and origin of a {{variable}} as the backend would resolve it (environment > nearest scope > globals). */
+export const varInfo = (name: string): { value: string; source: string; secret: boolean } | undefined => {
+  const p = selected();
+  const find = (rows: KeyValue[]) => rows.find((v) => v.enabled && v.key === name);
+  const hit = (v: KeyValue | undefined, source: string) => v && { value: v.value, source, secret: v.kind === "secret" };
+  const e = activeEnv();
+  return (e && hit(find(e.variables), `Environment: ${e.name}`))
+    || (p && scopesFor(p).reverse().map((s) => hit(find(s.variables), "Collection/Folder")).find(Boolean))
+    || hit(find(ws.environments.find((x) => x.name === GLOBALS)?.variables ?? []), "Globals")
+    || undefined;
+};
+
 /** Keeps collection/folder bindings valid when an environment is renamed. */
 export function renameEnvBinding(from: string, to: string) {
   const walk = (node: { scope: Scope; items?: Item[] }) => {

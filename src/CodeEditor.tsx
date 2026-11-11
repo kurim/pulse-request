@@ -4,6 +4,7 @@ import { EditorView, keymap, lineNumbers, placeholder, Decoration, hoverTooltip,
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
 import { javascript } from "@codemirror/lang-javascript";
+import { varInfo } from "./store";
 import { oneDark } from "@codemirror/theme-one-dark";
 
 // Hover docs for the script API: path (without the pm/pr/postman root) -> [signature, description].
@@ -85,6 +86,33 @@ function apiHover() {
   });
 }
 
+/** Hover on {{name}}: shows the resolved value and where it comes from. */
+function varHover(info: (n: string) => { value: string; source: string; secret: boolean } | undefined) {
+  return hoverTooltip((v, pos) => {
+    const line = v.state.doc.lineAt(pos);
+    const re = /\{\{\s*([^}]+?)\s*\}\}/g;
+    for (let m; (m = re.exec(line.text)); ) {
+      const from = line.from + m.index, end = from + m[0].length;
+      if (pos < from || pos > end) continue;
+      const i = info(m[1]);
+      return {
+        pos: from, end, above: true,
+        create() {
+          const dom = document.createElement("div");
+          dom.className = "cm-api-hover";
+          const val = document.createElement("code");
+          val.textContent = !i ? "(not defined)" : i.secret ? "••••••••" : i.value || "(empty)";
+          const src = document.createElement("div");
+          src.textContent = i?.source ?? "";
+          dom.append(val, src);
+          return { dom };
+        },
+      };
+    }
+    return null;
+  });
+}
+
 export type Lang = "json" | "js" | "text";
 const langExt = (l: Lang): Extension => (l === "json" ? json() : l === "js" ? javascript() : []);
 
@@ -140,7 +168,7 @@ export default function CodeEditor(p: Props) {
     if (p.singleLine) ext.push(EditorState.transactionFilter.of((tr) => (tr.newDoc.lines > 1 ? [] : tr)));
     else ext.push(EditorView.lineWrapping);
     if (p.placeholder) ext.push(placeholder(p.placeholder));
-    if (p.vars) ext.push(varHighlighter(p.vars));
+    if (p.vars) ext.push(varHighlighter(p.vars), varHover(varInfo));
     view = new EditorView({ parent: host, state: EditorState.create({ doc: p.value, extensions: ext }) });
   });
   onCleanup(() => view?.destroy());
