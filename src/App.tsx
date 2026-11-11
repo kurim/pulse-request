@@ -11,7 +11,7 @@ import { t } from "./i18n";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
 import { invoke } from "@tauri-apps/api/core";
-import { closeTab, importText, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
+import { closeTab, duplicateItem, importText, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
 
 const [reqH, setReqH] = persisted("pulse.requestH", 340);
 
@@ -32,6 +32,7 @@ export default function App() {
     addEventListener("keydown", (e) => {
       if (!e.ctrlKey) return;
       if (e.key === "Enter") (e.preventDefault(), send());
+      else if (e.key === "d" && selected()) (e.preventDefault(), duplicateItem(selected()!));
       else if (e.key === "w" && selected()) (e.preventDefault(), closeTab(selected()!));
     });
   });

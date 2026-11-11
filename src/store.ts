@@ -206,6 +206,24 @@ export function removeItem(p: Path) {
   setSelected((sel && remap(sel)) ?? rest[rest.length - 1] ?? null);
 }
 
+/** Insert a deep copy ("<name> Copy") right after the original and open it if it is a request. */
+export function duplicateItem(p: Path) {
+  if (!p.length) return;
+  const d = p.length - 1, at = p[d] + 1;
+  editTree((root) => {
+    const list = p.length > 1 ? (itemAt(p.slice(0, -1), root) as Extract<Item, { kind: "folder" }>).items : root;
+    const copy: Item = structuredClone(unwrap(list[p[d]]));
+    copy.name += " Copy";
+    list.splice(at, 0, copy);
+  });
+  // Later siblings (and their children) shift up by one.
+  const remap = (t: Path): Path => (t.length > d && p.slice(0, d).every((x, i) => x === t[i]) && t[d] >= at ? t.map((x, i) => (i === d ? x + 1 : x)) : t);
+  setTabs(tabs().map(remap));
+  const sel = selected();
+  if (sel) setSelected(remap(sel));
+  if (itemAt([...p.slice(0, d), at])?.kind === "request") openTab([...p.slice(0, d), at]);
+}
+
 export type DropPos = "before" | "after" | "into";
 export const [dragging, setDragging] = createSignal<Path | null>(null);
 export const [dropTarget, setDropTarget] = createSignal<{ path: Path; pos: DropPos } | null>(null);
