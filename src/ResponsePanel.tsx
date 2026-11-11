@@ -28,6 +28,7 @@ export default function ResponsePanel() {
 
   return (
     <div class="flex flex-col h-full min-h-0 bg-pane">
+      <div class="h-[5px] shrink-0" classList={{ indet: !!sending[key(selected()!)] }} />
       <Show when={res()} fallback={
         <div class="flex-1 grid place-items-center p-6 overflow-auto">
           <Show when={sending[key(selected()!)]} fallback={err() ? <pre class="text-red-400 whitespace-pre-wrap">{err()}</pre> : (

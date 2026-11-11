@@ -10,6 +10,7 @@ import Settings, { settingsOpen } from "./Settings";
 import { t } from "./i18n";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
+import logo from "./assets/logo.png";
 import { closeTab, importText, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
 
 const [reqH, setReqH] = persisted("pulse.requestH", 340);
@@ -33,7 +34,7 @@ export default function App() {
     });
   });
   return (<div class="flex flex-col h-full">
-    <Show when={loaded()} fallback={<><div data-tauri-drag-region class="flex justify-end h-10 pr-2 pt-2 bg-zinc-950"><TitleBar /></div><div class="p-6 text-zinc-400 flex-1">{loadError() || t("Lade Workspace …", "Loading workspace …")}</div></>}>
+    <Show when={loaded()} fallback={<><div data-tauri-drag-region class="flex justify-end h-10 pr-2 pt-2 bg-zinc-950"><TitleBar /></div><div class="flex-1 grid place-items-center"><div class="flex flex-col items-center gap-5"><img src={logo} class="w-24 h-24" alt="" />{loadError() ? <div class="text-red-400">{loadError()}</div> : <div class="w-48 h-1 rounded-full indet" />}</div></div></>}>
       <div class="flex flex-1 min-h-0">
         <Sidebar />
         <main class="flex-1 min-w-0 flex flex-col">

@@ -27,6 +27,10 @@
   --color-ok: #3ddc97;
 }
 
+@keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
+.indet { position: relative; overflow: hidden; background: #302538; }
+.indet::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: #b09bb8; animation: indet 1.1s ease-in-out infinite; }
+
 html, body, #root { height: 100%; }
 body { @apply bg-zinc-900 text-[#e8e5eb] text-[13px] antialiased; font-family: Inter, system-ui, "Segoe UI", sans-serif; }
 .cm-editor { height: 100%; background: transparent !important; }
