@@ -19,6 +19,6 @@ npm run tauri dev     # App mit Hot-Reload starten
 npm run tauri build   # Installer (NSIS) bauen -> src-tauri/target/release/bundle
 ```
 
-Daten liegen im App-Datenordner (`…/dev.pulserequest.app/workspace`). Mit der Umgebungsvariable `PULSE_WORKSPACE=<Ordner>` kann die App auf einen Git-Checkout einer Collection zeigen.
+Daten liegen im App-Datenordner (`…/dev.pulserequest.desktop/workspace`). Mit der Umgebungsvariable `PULSE_WORKSPACE=<Ordner>` kann die App auf einen Git-Checkout einer Collection zeigen.
 
 `cargo test --workspace` führt die Rust-Tests aus, `scripts/build.sh` alle Checks plus Build.
