@@ -288,14 +288,14 @@ function autosaveCollection() {
 }
 createRoot(() => {
   // Switch to the bound environment when moving into another collection/folder binding;
-  // picking one by hand stays until the binding owner changes again.
+  // picking one by hand stays until the binding owner changes again (leaving a bound collection deactivates).
   let lastOwner: string | undefined;
   createEffect(() => {
     if (!loaded()) return;
     const b = boundEnv(selected());
     if (b?.owner === lastOwner) return;
     lastOwner = b?.owner;
-    if (b) setEnvName(b.env);
+    setEnvName(b?.env ?? ""); // no binding -> no environment, not the previous collection's
   });
   autosaveCollection();
   autosave(() => ws.environments, "save_environments", "environments");
