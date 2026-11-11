@@ -151,7 +151,12 @@ export const Script = (p: { value: string; onChange: (v: string) => void; hint: 
 
 export const Field = (p: { label: string; value: string; onInput: (v: string) => void; type?: string }) => (
   <label class="flex items-center gap-3"><span class="w-24 text-zinc-400">{p.label}</span>
-    <input class="flex-1" type={p.type} value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} /></label>
+    {/* password fields stay plain inputs so the text is never shown */}
+    <Show when={p.type !== "password"} fallback={<input class="flex-1" type="password" value={p.value} onInput={(e) => p.onInput(e.currentTarget.value)} />}>
+      <div class="flex-1 min-w-0 flex items-center bg-pop border border-edge rounded-lg px-2.5 py-1 focus-within:border-emerald-500 [&>div]:!h-auto [&_.cm-editor]:!h-auto [&_.cm-editor]:!bg-transparent">
+        <CodeEditor singleLine value={p.value} vars={knownVars} onChange={p.onInput} />
+      </div>
+    </Show></label>
 );
 
 const AuthTab = () => <AuthEditor auth={currentRequest()!.auth} set={(a) => updateRequest((r) => (r.auth = a))} inherit />;
