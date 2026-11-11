@@ -14,6 +14,8 @@ const parseQuery = (q: string, old: KeyValue[]): KeyValue[] => {
   });
   return [...rows, ...old.filter((r) => !r.enabled)];
 };
+import { clamp, persisted, Splitter } from "./Resize";
+const [navW, setNavW] = persisted("pulse.scriptNavW", 176);
 const TABS = ["Params", "Auth", "Headers", "Body", "Scripts", "Docs", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -79,12 +81,13 @@ export default function RequestPanel() {
           <Match when={tab() === "Body"}><BodyTab /></Match>
           <Match when={tab() === "Scripts"}>
             <div class="flex h-full min-h-0">
-              <div class="w-32 shrink-0 border-r border-zinc-800 p-2 space-y-1 text-sm">
+              <div class="shrink-0 border-r border-zinc-800 p-2 space-y-1 text-sm" style={{ width: `${navW()}px` }}>
                 <For each={[["pre", "Before request", req().pre_script], ["post", "After response", req().post_script]] as const}>{([k, label, v]) =>
                   <button class="w-full text-left rounded px-2 py-1 hover:bg-zinc-800" classList={{ "bg-zinc-800 text-white": sub() === k, "text-zinc-400": sub() !== k }}
                     onClick={() => setSub(k)}>{label}{v.trim() && <span class="ml-1 text-emerald-400 text-xs">●</span>}</button>}
                 </For>
               </div>
+              <Splitter dir="x" onDrag={(d) => setNavW(clamp(navW() + d, 120, 400))} />
               <div class="flex-1 min-w-0">
                 <Show when={sub() === "pre"} fallback={
                   <Script value={req().post_script} onChange={(v) => updateRequest((r) => (r.post_script = v))}

@@ -4,9 +4,12 @@ import RequestPanel from "./RequestPanel";
 import ResponsePanel from "./ResponsePanel";
 import Sidebar from "./Sidebar";
 import TitleBar, { applyProxy } from "./TitleBar";
+import { clamp, persisted, Splitter } from "./Resize";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
 import { closeTab, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
+
+const [reqH, setReqH] = persisted("pulse.requestH", 340);
 
 export default function App() {
   onMount(() => {
@@ -33,8 +36,9 @@ export default function App() {
             </Show>}>
             {/* re-keyed per request so editors start fresh */}
             <For each={[selected()!.join(".")]}>{() => (<>
-              <div class="flex-1 min-h-0 basis-1/2"><RequestPanel /></div>
-              <div class="flex-1 min-h-0 basis-1/2"><ResponsePanel /></div>
+              <div class="min-h-24 shrink-0" style={{ height: `${reqH()}px`, "max-height": "70%" }}><RequestPanel /></div>
+              <Splitter dir="y" onDrag={(d) => setReqH(clamp(reqH() + d, 96, 2000))} class="border-t border-zinc-800" />
+              <div class="flex-1 min-h-24"><ResponsePanel /></div>
             </>)}</For>
           </Show>
           <Show when={loadError()}><div class="bg-red-900/60 text-red-200 px-3 py-1 text-xs">{loadError()}</div></Show>
