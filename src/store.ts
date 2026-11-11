@@ -85,6 +85,12 @@ export const boundEnv = (p: Path | null): { owner: string; env: string } | undef
 
 /** Reserved environment name holding pm.globals; hidden from the environment picker. */
 export const GLOBALS = "Globals";
+/** Adds an empty environment and returns its name. */
+export function addEnv() {
+  const name = `Env ${ws.environments.length + 1}`;
+  setWs("environments", produce((l) => { l.push({ name, variables: [] }); }));
+  return name;
+}
 export const activeEnv = () => ws.environments.find((e) => e.name === envName());
 export const knownVars = () => {
   const p = selected();

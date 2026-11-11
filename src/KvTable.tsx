@@ -1,4 +1,5 @@
 import { Index } from "solid-js";
+import Select from "./Select";
 import { Ico, P } from "./icons";
 import { invoke } from "@tauri-apps/api/core";
 import type { KeyValue } from "./types";
@@ -45,10 +46,9 @@ export default function KvTable(p: {
             </div>
             {p.description && <input class={cell} value={r()?.description ?? ""}
               onInput={(e) => set(i, { description: e.currentTarget.value })} />}
-            {p.kinds && <select class="w-24 h-7 !rounded-[7px]" disabled={!r()} value={r()?.kind ?? "text"}
-              onChange={(e) => set(i, { kind: e.currentTarget.value as KeyValue["kind"] })}>
-              <option value="text">Text</option><option value="file">Datei</option>{!p.noSecret && <option value="secret">Geheim</option>}
-            </select>}
+            {p.kinds && <Select class="w-24 !h-7 !rounded-[7px]" disabled={!r()} value={r()?.kind ?? "text"}
+              options={[["text", "Text"], ["file", "Datei"], ...(p.noSecret ? [] : [["secret", "Geheim"] as [string, string]])]}
+              onChange={(v) => set(i, { kind: v as KeyValue["kind"] })} />}
             <button class="w-7 h-7 mx-auto grid place-items-center rounded-[7px] text-mute hover:bg-[#2f2640] hover:text-[#e8e5eb]" classList={{ invisible: !r() }} title="Zeile entfernen"
               onClick={() => p.onChange(p.rows.filter((_, j) => j !== i))}><Ico d={P.x} size={13} sw={2} /></button>
           </div>
