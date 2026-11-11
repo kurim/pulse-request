@@ -283,6 +283,8 @@ async fn oauth2_client_credentials_fetches_once_and_caches() {
         scope: "read".into(),
         username: String::new(),
         password: String::new(),
+        auth_url: String::new(),
+        redirect_uri: String::new(),
     };
     let vars: Vars = HashMap::from([("path".to_string(), "token".to_string())]);
     let cache = TokenCache::default();
@@ -312,4 +314,104 @@ fn proxy_url_is_validated() {
     assert!(client_with_proxy("").is_ok());
     assert!(client_with_proxy("http://127.0.0.1:8080").is_ok());
     assert!(client_with_proxy("not a url").is_err());
+}
+
+#[tokio::test]
+async fn oauth2_authorization_code_with_pkce_and_refresh() {
+    use pulse_core::oauth::{authorize_finish, resolve, wait_for_code, TokenCache};
+    // token endpoint: first the code exchange (returns a refresh token and expires at once), then the refresh
+    let first = r#"{"access_token":"a1","refresh_token":"r1","expires_in":1}"#;
+    let second = r#"{"access_token":"a2","expires_in":3600}"#;
+    let tok = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", tok.local_addr().unwrap());
+    let h = tokio::spawn(async move {
+        let mut seen = vec![];
+        for body in [first, second] {
+            let (mut s, _) = tok.accept().await.unwrap();
+            let mut buf = vec![0u8; 8192];
+            let n = s.read(&mut buf).await.unwrap();
+            seen.push(String::from_utf8_lossy(&buf[..n]).into_owned());
+            let r = format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+            s.write_all(r.as_bytes()).await.unwrap();
+        }
+        seen
+    });
+    let cb = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = cb.local_addr().unwrap().port();
+    let auth = Auth::OAuth2 {
+        grant: OAuthGrant::AuthorizationCode,
+        token_url: format!("{base}/token"),
+        client_id: "cid".into(),
+        client_secret: String::new(),
+        scope: "read write".into(),
+        username: String::new(),
+        password: String::new(),
+        auth_url: "https://idp.example/authorize".into(),
+        redirect_uri: format!("http://127.0.0.1:{port}/callback"),
+    };
+    let vars = Vars::new();
+    let p = oauth::authorize_start(&auth, &vars).unwrap();
+    assert_eq!(p.listen, format!("127.0.0.1:{port}"));
+    assert!(
+        p.url.contains("code_challenge_method=S256") && p.url.contains("scope=read%20write"),
+        "{}",
+        p.url
+    );
+    let state = p
+        .url
+        .split("state=")
+        .nth(1)
+        .unwrap()
+        .split('&')
+        .next()
+        .unwrap()
+        .to_string();
+    // the "browser": a wrong state is rejected, the right one delivers the code
+    let wrong = tokio::spawn(async move {
+        let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        s.write_all(b"GET /callback?code=zzz&state=bad HTTP/1.1\r\n\r\n")
+            .await
+            .unwrap();
+    });
+    assert!(wait_for_code(&cb, &p).await.is_err());
+    wrong.await.unwrap();
+    let ok = tokio::spawn(async move {
+        let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port))
+            .await
+            .unwrap();
+        s.write_all(format!("GET /callback?code=c%2Bd&state={state} HTTP/1.1\r\n\r\n").as_bytes())
+            .await
+            .unwrap();
+    });
+    let code = wait_for_code(&cb, &p).await.unwrap();
+    ok.await.unwrap();
+    assert_eq!(code, "c+d");
+
+    let (c, cache) = (Client::new(), TokenCache::default());
+    assert!(
+        resolve(&c, &auth, &vars, &cache).await.is_err(),
+        "no token before login"
+    );
+    authorize_finish(&c, &auth, &vars, &p, &code, &cache)
+        .await
+        .unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    // expires_in 1 s is below the 30 s margin, so the next resolve refreshes
+    let a = resolve(&c, &auth, &vars, &cache).await.unwrap();
+    assert_eq!(a, Auth::Bearer { token: "a2".into() });
+    let seen = h.await.unwrap();
+    assert!(
+        seen[0].contains("grant_type=authorization_code")
+            && seen[0].contains("code_verifier=")
+            && seen[0].contains("code=c%2Bd"),
+        "{}",
+        seen[0]
+    );
+    assert!(
+        seen[1].contains("grant_type=refresh_token") && seen[1].contains("refresh_token=r1"),
+        "{}",
+        seen[1]
+    );
 }

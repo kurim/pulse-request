@@ -164,6 +164,11 @@ pub enum Auth {
         /// Only for the password grant.
         username: String,
         password: String,
+        /// Authorization-code grant only: where the user logs in, and the loopback redirect URI.
+        #[serde(default)]
+        auth_url: String,
+        #[serde(default)]
+        redirect_uri: String,
     },
 }
 
@@ -172,6 +177,7 @@ pub enum Auth {
 pub enum OAuthGrant {
     ClientCredentials,
     Password,
+    AuthorizationCode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
