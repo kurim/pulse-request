@@ -204,13 +204,17 @@ pub fn import(text: &str) -> Result<Imported> {
         return Err(Error::OpenApi("not a Postman collection".into()));
     }
     let name = s(&v["info"]["name"]);
+    let mut scope = scope(&v);
+    if scope.description.is_empty() {
+        scope.description = desc(&v["info"]["description"]);
+    }
     Ok(Imported {
         // collection variables live in the collection's scope now
         environment: None,
         collection: Collection {
             name,
             items: items(&v["item"]),
-            scope: scope(&v),
+            scope,
         },
     })
 }
@@ -222,7 +226,7 @@ mod tests {
     #[test]
     fn imports_v21() {
         let i = import(
-            r#"{"info":{"name":"Demo","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+            r#"{"info":{"description":"Coll doc","name":"Demo","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
             "variable":[{"key":"baseUrl","value":"https://x.io"}],
             "item":[{"name":"Users","item":[{"name":"Create","request":{"method":"POST","description":"Makes one",
               "header":[{"key":"X-A","value":"1","description":"hdr"}],
@@ -235,6 +239,7 @@ mod tests {
         .unwrap();
         assert!(i.environment.is_none());
         assert_eq!(i.collection.scope.variables[0].key, "baseUrl");
+        assert_eq!(i.collection.scope.description, "Coll doc");
         let Item::Folder { items, .. } = &i.collection.items[0] else {
             panic!()
         };
