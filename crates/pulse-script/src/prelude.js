@@ -29,6 +29,31 @@ const __headers = {
   toObject: () => Object.fromEntries(__s.headers.map((h) => [h.key, h.value])),
 };
 
+// btoa/atob (not part of QuickJS): Latin-1 strings <-> base64
+const __b64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const btoa = (s) => {
+  s = String(s);
+  let o = "";
+  for (let i = 0; i < s.length; i += 3) {
+    const a = s.charCodeAt(i), b = s.charCodeAt(i + 1), c = s.charCodeAt(i + 2);
+    if (a > 255 || b > 255 || c > 255) throw new Error("btoa: string contains characters outside Latin-1");
+    o += __b64[a >> 2] + __b64[((a & 3) << 4) | ((b || 0) >> 4)]
+      + (i + 1 < s.length ? __b64[((b & 15) << 2) | ((c || 0) >> 6)] : "=") + (i + 2 < s.length ? __b64[c & 63] : "=");
+  }
+  return o;
+};
+const atob = (s) => {
+  s = String(s).replace(/[=\s]+$/g, "");
+  let o = "", bits = 0, n = 0;
+  for (const ch of s) {
+    const v = __b64.indexOf(ch);
+    if (v < 0) throw new Error("atob: invalid character");
+    bits = (bits << 6) | v; n += 6;
+    if (n >= 8) { n -= 8; o += String.fromCharCode((bits >> n) & 255); }
+  }
+  return o;
+};
+
 const __tests = [];
 const __eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const __show = (v) => (typeof v === "string" ? JSON.stringify(v) : String(JSON.stringify(v)));
@@ -82,7 +107,23 @@ const pm = {
     };
   })(__vars(__s.variables)),
   request: {
-    get url() { return __s.url; },
+    // A String object, so it works as text (match, startsWith, +) and also has Postman's url helpers.
+    get url() {
+      const u = new String(__s.url);
+      const fromUrl = (__s.url.split("?")[1] || "").split("#")[0].split("&").filter(Boolean).map((kv) => {
+        const [k, ...v] = kv.split("=");
+        return { key: decodeURIComponent(k), value: decodeURIComponent(v.join("=").replace(/\+/g, " ")) };
+      });
+      const all = () => [...fromUrl, ...__s.params].map((q) => ({ ...q }));
+      u.query = {
+        all, toObject: () => Object.fromEntries(all().map((q) => [q.key, q.value])),
+        get: (k) => (all().find((q) => q.key === k) || {}).value,
+        has: (k) => all().some((q) => q.key === k),
+        count: () => all().length,
+      };
+      u.getQueryString = () => all().map((q) => encodeURIComponent(q.key) + "=" + encodeURIComponent(q.value)).join("&");
+      return u;
+    },
     set url(v) { __s.url = String(v); },
     get method() { return __s.method; },
     headers: __headers,

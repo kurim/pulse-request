@@ -233,3 +233,29 @@ fn user_scripts_may_redeclare_legacy_names() {
     );
     assert_eq!(o.unwrap().state.environment["ok"], "2");
 }
+
+#[test]
+fn url_query_all_and_btoa() {
+    let mut s = state();
+    s.url = "https://h.example/p?a=1&b=x%20y".into();
+    s.params = vec![KeyValue::new("c", "3"), {
+        let mut k = KeyValue::new("off", "9");
+        k.enabled = false;
+        k
+    }];
+    let o = run(
+        r#"var enc = [];
+           pm.request.url.query.all().forEach(function (p) { enc.push(p.key + "=" + p.value); });
+           pm.environment.set("q", btoa(enc.join("&")));
+           pm.environment.set("back", atob(btoa("héllo")));
+           pm.environment.set("b", pm.request.url.query.get("b"));
+           pm.environment.set("s", pm.request.url + "");"#,
+        s,
+    )
+    .unwrap();
+    let e = &o.state.environment;
+    assert_eq!(e["q"], "YT0xJmI9eCB5JmM9Mw==");
+    assert_eq!(e["back"], "h\u{e9}llo");
+    assert_eq!(e["b"], "x y");
+    assert_eq!(e["s"], "https://h.example/p?a=1&b=x%20y");
+}

@@ -57,6 +57,8 @@ pub struct ScriptState {
     pub url: String,
     pub method: String,
     pub headers: Vec<KeyValue>,
+    /// Query parameters of the request (read-only for pm.request.url.query).
+    pub params: Vec<KeyValue>,
     pub response: Option<Response>,
 }
 
@@ -71,6 +73,7 @@ impl ScriptState {
             url: req.url.clone(),
             method: req.method.as_str().to_string(),
             headers: req.headers.clone(),
+            params: req.params.clone(),
             response: None,
         }
     }
@@ -220,6 +223,7 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
         "url": state.url,
         "method": state.method,
         "headers": state.headers.iter().map(|h| serde_json::json!({"key": h.key, "value": h.value})).collect::<Vec<_>>(),
+        "params": state.params.iter().filter(|p| p.enabled).map(|p| serde_json::json!({"key": p.key, "value": p.value})).collect::<Vec<_>>(),
         "response": state.response.as_ref().map(|r| serde_json::json!({
             "status": r.status, "status_text": r.status_text, "headers": r.headers,
             "body": r.text(), "time_ms": r.time_ms as u64,
@@ -255,6 +259,7 @@ pub fn run(script: &str, state: ScriptState) -> Result<ScriptOutput, ScriptError
                 .into_iter()
                 .map(|h| KeyValue::new(h.key, h.value))
                 .collect(),
+            params: state.params,
             response: state.response,
         },
         logs: o.logs,
