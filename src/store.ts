@@ -417,7 +417,10 @@ export async function download(name: string, text: string) {
 /** Imports a PulseRequest bundle, a Postman v2.1 collection (.json) or an OpenAPI 3.x spec (.json/.yaml). */
 export async function importFile() {
   const text = await pickFile(".json,.yaml,.yml");
-  if (!text) return;
+  if (text) await importText(text);
+}
+
+export async function importText(text: string) {
   try {
     let bundle: any;
     try { bundle = JSON.parse(text); } catch { /* YAML */ }

@@ -7,7 +7,7 @@ import TitleBar, { applyProxy } from "./TitleBar";
 import { clamp, persisted, Splitter } from "./Resize";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
-import { closeTab, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
+import { closeTab, importText, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
 
 const [reqH, setReqH] = persisted("pulse.requestH", 340);
 
@@ -15,6 +15,14 @@ export default function App() {
   onMount(() => {
     init();
     applyProxy();
+    // OS file drops only; in-app tree drags carry no "Files" (native drop is off in tauri.conf for those)
+    const files = (e: DragEvent) => e.dataTransfer?.types.includes("Files");
+    addEventListener("dragover", (e) => files(e) && e.preventDefault());
+    addEventListener("drop", async (e) => {
+      if (!files(e)) return;
+      e.preventDefault();
+      for (const f of e.dataTransfer!.files) if (/\.(json|ya?ml)$/i.test(f.name)) await importText(await f.text());
+    });
     addEventListener("keydown", (e) => {
       if (!e.ctrlKey) return;
       if (e.key === "Enter") (e.preventDefault(), send());
