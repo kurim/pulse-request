@@ -111,4 +111,29 @@ if (__s.response) {
     }, be: { get ok() { __expect(r.status).to.be.at.least(200); __expect(r.status).to.be.below(300); } } },
   };
 }
+
+// ---- legacy Postman sandbox API (pre-`pm`), so old scripts keep working ----
+const postman = {
+  setEnvironmentVariable: (k, v) => { __s.environment[k] = String(v); },
+  getEnvironmentVariable: (k) => __s.environment[k],
+  clearEnvironmentVariable: (k) => { delete __s.environment[k]; },
+  setGlobalVariable: (k, v) => { __s.globals[k] = String(v); },
+  getGlobalVariable: (k) => __s.globals[k],
+  clearGlobalVariable: (k) => { delete __s.globals[k]; },
+};
+// pm.setEnvironmentVariable(...) etc. also exist in old scripts
+for (const k of Object.keys(postman)) pm[k] = postman[k];
+const environment = __s.environment;
+const globals = __s.globals;
+const request = { url: __s.url, method: __s.method, headers: __headers.toObject() };
+const tests = new Proxy({}, { set: (o, name, ok) => { o[name] = ok; __tests.push({ name: String(name), passed: !!ok, error: ok ? "" : "false" }); return true; } });
+var responseBody, responseCode, responseHeaders, responseTime;
+if (__s.response) {
+  responseBody = __s.response.body;
+  responseCode = { code: __s.response.status, name: __s.response.status_text, detail: "" };
+  responseHeaders = Object.fromEntries(__s.response.headers.map((h) => [h[0], h[1]]));
+  responseTime = __s.response.time_ms;
+}
+// `pr` = short alias for `pm`
+const pr = pm;
 const __state = () => JSON.stringify({ globals: __s.globals, collection: __s.collection, environment: __s.environment, variables: __s.variables, headers: __s.headers, url: __s.url, logs: __logs, tests: __tests });
