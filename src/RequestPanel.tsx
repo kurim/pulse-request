@@ -14,11 +14,12 @@ const parseQuery = (q: string, old: KeyValue[]): KeyValue[] => {
   });
   return [...rows, ...old.filter((r) => !r.enabled)];
 };
-const TABS = ["Params", "Auth", "Headers", "Body", "Pre-request Script", "Tests", "Docs", "Settings"] as const;
+const TABS = ["Params", "Auth", "Headers", "Body", "Scripts", "Docs", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function RequestPanel() {
   const [tab, setTab] = createSignal<Tab>("Params");
+  const [sub, setSub] = createSignal<"pre" | "post">("pre");
   const req = () => currentRequest()!;
   const q = () => query(req().params);
   // Keep the exact text being typed (e.g. a trailing "a=") while it still maps to the same params.
@@ -37,8 +38,7 @@ export default function RequestPanel() {
   const count = (t: Tab) =>
     t === "Params" ? req().params.filter((x) => x.enabled && x.key).length
     : t === "Headers" ? req().headers.filter((x) => x.enabled && x.key).length
-    : t === "Pre-request Script" ? +!!req().pre_script.trim()
-    : t === "Tests" ? +!!req().post_script.trim() : t === "Docs" ? +!!req().description?.trim() : 0;
+    : t === "Scripts" ? +!!(req().pre_script.trim() || req().post_script.trim()) : t === "Docs" ? +!!req().description?.trim() : 0;
 
   return (
     <div class="flex flex-col h-full min-h-0">
@@ -77,9 +77,23 @@ export default function RequestPanel() {
           </Match>
           <Match when={tab() === "Auth"}><AuthTab /></Match>
           <Match when={tab() === "Body"}><BodyTab /></Match>
-          <Match when={tab() === "Pre-request Script"}>
-            <Script value={req().pre_script} onChange={(v) => updateRequest((r) => (r.pre_script = v))}
-              hint="Läuft vor dem Senden. Beispiel: pm.request.headers.set('X-Nonce', pm.crypto.randomHex(16))" />
+          <Match when={tab() === "Scripts"}>
+            <div class="flex h-full min-h-0">
+              <div class="w-32 shrink-0 border-r border-zinc-800 p-2 space-y-1 text-sm">
+                <For each={[["pre", "Before request", req().pre_script], ["post", "After response", req().post_script]] as const}>{([k, label, v]) =>
+                  <button class="w-full text-left rounded px-2 py-1 hover:bg-zinc-800" classList={{ "bg-zinc-800 text-white": sub() === k, "text-zinc-400": sub() !== k }}
+                    onClick={() => setSub(k)}>{label}{v.trim() && <span class="ml-1 text-emerald-400 text-xs">●</span>}</button>}
+                </For>
+              </div>
+              <div class="flex-1 min-w-0">
+                <Show when={sub() === "pre"} fallback={
+                  <Script value={req().post_script} onChange={(v) => updateRequest((r) => (r.post_script = v))}
+                    hint="Läuft nach der Antwort, hier auch Tests mit pm.test. Beispiel: pm.environment.set('token', pm.response.json().token)" />}>
+                  <Script value={req().pre_script} onChange={(v) => updateRequest((r) => (r.pre_script = v))}
+                    hint="Läuft vor dem Senden. Beispiel: pm.request.headers.set('X-Nonce', pm.crypto.randomHex(16))" />
+                </Show>
+              </div>
+            </div>
           </Match>
           <Match when={tab() === "Docs"}>
             <textarea class="w-full h-full resize-none p-3" placeholder="Beschreibung / Notizen zu diesem Request"
@@ -90,10 +104,6 @@ export default function RequestPanel() {
               <input type="number" min="0" class="w-24" placeholder="60" value={req().timeout_secs ?? ""}
                 onInput={(e) => updateRequest((r) => { const v = e.currentTarget.value; r.timeout_secs = v === "" ? undefined : Math.max(0, Math.floor(+v)); })} />
             </label>
-          </Match>
-          <Match when={tab() === "Tests"}>
-            <Script value={req().post_script} onChange={(v) => updateRequest((r) => (r.post_script = v))}
-              hint="Läuft nach der Antwort. Beispiel: pm.environment.set('token', pm.response.json().token)" />
           </Match>
         </Switch>
       </div>

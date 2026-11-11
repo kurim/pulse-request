@@ -62,11 +62,11 @@ export default function ScopePanel(p: { path: Path }) {
           <Match when={tab() === "Scripts"}>
             <div class="grid grid-rows-2 h-full">
               <div class="flex flex-col min-h-0">
-                <div class="px-3 py-1 text-xs text-zinc-500">Pre-request: läuft vor dem Skript jedes Requests darunter.</div>
+                <div class="px-3 py-1 text-xs text-zinc-500">Before request: läuft vor dem Skript jedes Requests darunter.</div>
                 <div class="flex-1 min-h-0"><Script hint="" value={scope().pre_script} onChange={(v) => upd((s) => (s.pre_script = v))} /></div>
               </div>
               <div class="flex flex-col min-h-0 border-t border-zinc-800">
-                <div class="px-3 py-1 text-xs text-zinc-500">After-response: läuft vor dem Skript des Requests.</div>
+                <div class="px-3 py-1 text-xs text-zinc-500">After response: läuft vor dem Skript des Requests.</div>
                 <div class="flex-1 min-h-0"><Script hint="" value={scope().post_script} onChange={(v) => upd((s) => (s.post_script = v))} /></div>
               </div>
             </div>
