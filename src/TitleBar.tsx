@@ -1,5 +1,6 @@
 import { createSignal, onCleanup, onMount } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { PhysicalSize } from "@tauri-apps/api/dpi";
 import { invoke } from "@tauri-apps/api/core";
 
 const KEY = "pulse.proxy";
@@ -13,7 +14,25 @@ export default function TitleBar() {
   const win = getCurrentWindow();
   const [maxed, setMaxed] = createSignal(false);
   onMount(async () => {
-    const sync = async () => setMaxed(await win.isMaximized());
+    // Restore the last window size / maximized state, then keep it saved (shortcut: position is not stored).
+    try {
+      const w = JSON.parse(localStorage.getItem("pulse.window") ?? "null");
+      if (w?.max) await win.maximize();
+      else if (w?.w > 0 && w?.h > 0) await win.setSize(new PhysicalSize(w.w, w.h));
+    } catch { /* keep default size */ }
+    let timer: ReturnType<typeof setTimeout>;
+    const sync = async () => {
+      const max = await win.isMaximized();
+      setMaxed(max);
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        try {
+          const prev = JSON.parse(localStorage.getItem("pulse.window") ?? "{}");
+          const { width: w, height: h } = max ? prev : await win.innerSize(); // maximized: keep the normal size for un-maximizing
+          localStorage.setItem("pulse.window", JSON.stringify({ w, h, max }));
+        } catch { /* ignore */ }
+      }, 300);
+    };
     sync();
     const un = await win.onResized(sync);
     onCleanup(un);

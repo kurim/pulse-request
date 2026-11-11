@@ -31,3 +31,10 @@ button { @apply cursor-pointer; }
 .cm-api-hover { max-width: 420px; padding: 4px 8px; font-size: 12px; }
 .cm-api-hover code { display: block; font-family: ui-monospace, monospace; color: #B09BB8; white-space: pre-wrap; }
 .cm-api-hover div { margin-top: 2px; opacity: .8; }
+
+/* Themed scrollbars (WebView2/Chromium) */
+* { scrollbar-width: thin; scrollbar-color: #51405f transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb { background: #51405f; border-radius: 6px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: #796487; background-clip: content-box; }

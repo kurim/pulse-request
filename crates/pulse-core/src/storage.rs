@@ -5,7 +5,7 @@
 //! <dir>/<folder>/<slug>.request.json
 //! <dir>/environments/<slug>.json
 //! ```
-//! Order inside a folder is alphabetical by file name (shortcut: no explicit ordering yet).
+//! <dir>/order.json              entry names in display order (missing = alphabetical)
 use crate::model::*;
 use crate::Result;
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,7 @@ use std::path::Path;
 
 const REQ_EXT: &str = ".request.json";
 const ENV_DIR: &str = "environments";
+const ORDER_FILE: &str = "order.json";
 
 #[derive(Serialize, Deserialize)]
 struct Meta {
@@ -82,11 +83,13 @@ pub fn save_collection(dir: &Path, c: &Collection) -> Result<()> {
 fn write_items(dir: &Path, items: &[Item]) -> Result<()> {
     let mut taken = vec![ENV_DIR.to_string()];
     let mut keep = std::collections::HashSet::new();
+    let mut order = vec![];
     for item in items {
         match item {
             Item::Request(r) => {
                 let file = format!("{}{REQ_EXT}", unique(&mut taken, slug(&r.name)));
                 write_json(&dir.join(&file), r)?;
+                order.push(file.clone());
                 keep.insert(file);
             }
             Item::Folder { name, items, scope } => {
@@ -101,10 +104,12 @@ fn write_items(dir: &Path, items: &[Item]) -> Result<()> {
                     },
                 )?;
                 write_items(&sub, items)?;
+                order.push(base.clone());
                 keep.insert(base);
             }
         }
     }
+    write_json(&dir.join(ORDER_FILE), &order)?;
     // Remove only what is no longer part of the tree (renames/deletes).
     for entry in fs::read_dir(dir)? {
         let p = entry?.path();
@@ -137,6 +142,15 @@ fn read_items(dir: &Path) -> Result<Vec<Item>> {
         .map(|e| e.path())
         .collect();
     paths.sort();
+    // Stable sort: entries missing from order.json keep their alphabetical place after the listed ones.
+    let order: Vec<String> = read_json(&dir.join(ORDER_FILE)).unwrap_or_default();
+    let rank = |p: &std::path::PathBuf| {
+        order
+            .iter()
+            .position(|n| p.file_name().is_some_and(|f| f == n.as_str()))
+            .unwrap_or(usize::MAX)
+    };
+    paths.sort_by_key(rank);
     let mut items = vec![];
     for p in paths {
         let name = p.file_name().unwrap().to_string_lossy().into_owned();
@@ -218,6 +232,19 @@ mod tests {
         save_collection(d.path(), &c).unwrap();
         assert_eq!(fs::metadata(&a).unwrap().modified().unwrap(), before);
         assert!(!d.path().join("b.request.json").exists());
+        assert_eq!(load_collection(d.path()).unwrap(), c);
+    }
+
+    #[test]
+    fn order_survives_reload() {
+        let d = tempfile::tempdir().unwrap();
+        let req = |n: &str| Item::Request(Request::new(n, Method::Get, "http://x"));
+        let c = Collection {
+            name: "c".into(),
+            items: vec![req("old"), req("a"), req("b")],
+            scope: Scope::default(),
+        };
+        save_collection(d.path(), &c).unwrap();
         assert_eq!(load_collection(d.path()).unwrap(), c);
     }
 }
