@@ -202,6 +202,17 @@ async fn save_file(
     Ok(Some(path.display().to_string()))
 }
 
+/// Native "open" dialog for file variables and form-data files. Returns the path (None = cancelled).
+#[tauri::command]
+async fn pick_file(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let Some(path) = app.dialog().file().blocking_pick_file() else {
+        return Ok(None);
+    };
+    let path = path.into_path().map_err(|e| e.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
 #[tauri::command]
 fn clear_cookies(app: State<'_, App>) {
     let proxy = app.proxy.lock().unwrap().clone();
@@ -475,6 +486,7 @@ pub fn run() {
             import_spec,
             export_openapi,
             save_file,
+            pick_file,
             clear_cookies,
             set_proxy,
             oauth_authorize,
