@@ -23,6 +23,14 @@ export const [editingEnvs, setEditingEnvs] = createSignal(false);
 export const [replies, setReplies] = createStore<Record<string, Reply>>({});
 export const [sending, setSending] = createStore<Record<string, string>>({}); // key -> request id
 
+/** Console entries (newest last): one per sent request, with script output. */
+export interface ConsoleEntry { id: number; time: string; name: string; method: string; url: string; res?: SendResult; error?: string }
+export const [consoleLog, setConsoleLog] = createSignal<ConsoleEntry[]>([]);
+export const [consoleOpen, setConsoleOpen] = createSignal(false);
+let entryId = 0;
+const logEntry = (e: Omit<ConsoleEntry, "id" | "time">) =>
+  setConsoleLog((l) => [...l.slice(-199), { ...e, id: ++entryId, time: new Date().toLocaleTimeString() }]);
+
 export const key = (p: Path) => p.join(".");
 export const setEnvName = (n: string) => {
   setEnvNameRaw(n);
@@ -337,8 +345,10 @@ export async function sendAt(p: Path | null, data: Record<string, string> = {}):
     applyVars(ws.environments.find((e) => e.name === envName()), r.environment, "environments");
     applyVars(ws.environments.find((e) => e.name === GLOBALS), r.globals, "environments");
     applyVars(ws.collection.scope, r.collection_variables, "collection");
+    logEntry({ name: req.name, method: r.sent.method, url: r.sent.url, res: r });
     return (setReplies(k, { ok: r }), { ok: r });
   } catch (e) {
+    logEntry({ name: req.name, method: req.method, url: req.url, error: String(e) });
     return (setReplies(k, { error: String(e) }), { error: String(e) });
   } finally {
     setSending(k, undefined as unknown as string);
