@@ -500,9 +500,16 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             // PULSE_WORKSPACE lets you point the app at a git checkout of a collection.
+            let data = app.path().app_data_dir()?;
+            // The identifier used to end in `.app`; move the old workspace over once.
+            let old = data.with_file_name("dev.pulserequest.app").join("workspace");
+            if !data.join("workspace").exists() && old.exists() {
+                std::fs::create_dir_all(&data)?;
+                let _ = std::fs::rename(&old, data.join("workspace"));
+            }
             let dir = std::env::var_os("PULSE_WORKSPACE")
                 .map(PathBuf::from)
-                .unwrap_or(app.path().app_data_dir()?.join("workspace"));
+                .unwrap_or(data.join("workspace"));
             app.manage(App {
                 client: Mutex::new(pulse_core::client()),
                 proxy: Mutex::default(),
