@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>PulseRequest</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #17121f; overflow: hidden; }
+      body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
+      img { width: 112px; height: 112px; }
+      .bar { width: 160px; height: 4px; border-radius: 2px; background: #302538; position: relative; overflow: hidden; }
+      .bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: #b09bb8; animation: i 1.1s ease-in-out infinite; }
+      @keyframes i { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
+    </style>
+  </head>
+  <body>
+    <img src="/src/assets/logo.png" alt="" />
+    <div class="bar"></div>
+  </body>
+</html>
