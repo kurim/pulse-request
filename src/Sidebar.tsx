@@ -113,14 +113,15 @@ export default function Sidebar() {
       </div>
       <Show when={ctx()}>{(c) => {
         const mi = "block w-full text-left px-3 py-1 hover:bg-zinc-700";
+        const path = c().path; // read once: c() is stale after setCtx(null)
         const go = (f: () => unknown) => () => { setCtx(null); f(); };
         return (<>
           <div class="fixed inset-0 z-20" onClick={() => setCtx(null)} onContextMenu={(e) => { e.preventDefault(); setCtx(null); }} />
           <div class="fixed z-30 bg-zinc-800 border border-zinc-700 rounded shadow-lg py-1 text-xs min-w-48" style={{ left: `${c().x}px`, top: `${c().y}px` }}>
-            <button class={mi} onClick={go(() => exportBundle(false, c().path))}>Export: .pulse.json</button>
-            <button class={mi} onClick={go(() => exportOpenApi(true, c().path))}>Export: OpenAPI YAML</button>
-            <button class={mi} onClick={go(() => exportOpenApi(false, c().path))}>Export: OpenAPI JSON</button>
-            <button class={`${mi} text-red-400`} onClick={go(() => removeItem(c().path))}>Löschen</button>
+            <button class={mi} onClick={go(() => exportBundle(false, path))}>Export: .pulse.json</button>
+            <button class={mi} onClick={go(() => exportOpenApi(true, path))}>Export: OpenAPI YAML</button>
+            <button class={mi} onClick={go(() => exportOpenApi(false, path))}>Export: OpenAPI JSON</button>
+            <button class={`${mi} text-red-400`} onClick={go(() => removeItem(path))}>Löschen</button>
           </div>
         </>);
       }}</Show>
