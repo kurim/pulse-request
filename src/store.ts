@@ -19,6 +19,11 @@ export const [loadError, setLoadError] = createSignal("");
 export const [selected, setSelected] = createSignal<Path | null>(null);
 export const [tabs, setTabs] = createSignal<Path[]>([]);
 export const [envName, setEnvNameRaw] = createSignal(localStorage.getItem("pulse.env") ?? "");
+/** In-app confirmation (native confirm() is unreliable in the Tauri webview). */
+export const [confirmReq, setConfirmReq] = createSignal<{ msg: string; ok: () => void } | null>(null);
+export const askConfirm = (msg: string, ok: () => void) => setConfirmReq({ msg, ok });
+/** Environment the editor should open on (set by the sidebar context menu). */
+export const [editEnvName, setEditEnvName] = createSignal("");
 export const [editingEnvs, setEditingEnvs] = createSignal(false);
 export const [replies, setReplies] = createStore<Record<string, Reply>>({});
 export const [sending, setSending] = createStore<Record<string, string>>({}); // key -> request id
@@ -448,6 +453,16 @@ const fileName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "_").trim() || "expo
 function scoped(path: Path | null): Collection {
   const it = path?.length ? itemAt(path) : undefined;
   return clone(it ? { name: it.name, items: [it], scope: emptyScope() } : ws.collection);
+}
+
+export function deleteEnv(name: string) {
+  setWs("environments", produce((l) => { l.splice(l.findIndex((e) => e.name === name), 1); }));
+  if (envName() === name) setEnvName("");
+}
+
+export function exportEnv(name: string) {
+  const e = ws.environments.find((x) => x.name === name);
+  if (e) return download(`${fileName(name)}.environment.json`, JSON.stringify(stripSecrets(clone(e)), null, 2) + "\n");
 }
 
 export function exportBundle(withEnvs: boolean, path: Path | null = null) {
