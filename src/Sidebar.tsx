@@ -1,9 +1,14 @@
 import { createSignal, For, Show } from "solid-js";
 import { GLOBALS, addItem, dragging, dropTarget, editTree, envName, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, setEditingEnvs, setEnvName, ws, type DropPos, type Path } from "./store";
+import { clamp, persisted, Splitter } from "./Resize";
 import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
 const [ctx, setCtx] = createSignal<{ x: number; y: number; path: Path } | null>(null);
 const onCtx = (path: Path) => (e: MouseEvent) => { e.preventDefault(); e.stopPropagation(); setCtx({ x: e.clientX, y: e.clientY, path }); };
+
+const [opened, setOpened] = persisted<string[]>("pulse.openFolders", []); // shortcut: keyed by index path, moving items can shift state
+const [sideW, setSideW] = persisted("pulse.sidebarW", 256);
+const [envOpen, setEnvOpen] = persisted("pulse.envOpen", true);
 
 const eq = (a: Path | null, b: Path) => !!a && key(a) === key(b);
 
@@ -29,7 +34,9 @@ function dnd(path: Path, folder: boolean) {
 }
 
 function Node(p: { item: Item; path: Path; depth: number }) {
-  const [open, setOpen] = createSignal(true);
+  const k = key(p.path);
+  const open = () => opened().includes(k);
+  const setOpen = (v: boolean) => setOpened(v ? [...opened().filter((x) => x !== k), k] : opened().filter((x) => x !== k));
   const [renaming, setRenaming] = createSignal(false);
   const row = "group flex items-center gap-1 pr-1 py-0.5 cursor-pointer hover:bg-zinc-800 rounded";
   const mark = () => {
@@ -90,17 +97,16 @@ function ShareMenu() {
 export default function Sidebar() {
   const head = "flex items-center justify-between px-3 py-2 text-xs uppercase tracking-wide text-zinc-500";
   return (
-    <aside class="relative w-64 shrink-0 border-r border-zinc-800 flex flex-col bg-zinc-900/60">
+    <aside class="relative shrink-0 border-r border-zinc-800 flex flex-col bg-zinc-900/60" style={{ width: `${sideW()}px` }}>
+      <Splitter dir="x" class="absolute right-0 top-0 bottom-0" onDrag={(d) => setSideW(clamp(sideW() + d, 180, 600))} />
       <div class={head}>
-        <span>Collections</span>
+        <span class="cursor-pointer hover:text-white" title="Collection-Übersicht" onClick={() => openTab([])}>Collections</span>
         <span class="flex gap-2 text-sm">
           <ShareMenu />
           <button title="Neuer Request" class="hover:text-white" onClick={() => addItem(null, newRequest())}>＋</button>
           <button title="Neuer Ordner" class="hover:text-white" onClick={() => addItem(null, { kind: "folder", name: "Neuer Ordner", items: [], scope: emptyScope() })}>📁</button>
         </span>
       </div>
-      <div class="mx-1 px-2 py-0.5 mb-1 font-semibold truncate cursor-pointer hover:bg-zinc-800 rounded" classList={{ "bg-zinc-800": eq(selected(), []) }}
-        title="Collection-Übersicht" onClick={() => openTab([])}>{ws.collection.name}</div>
       <div class="flex-1 overflow-auto px-1" onDragOver={(e) => dragging() && e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); const f = dragging(); if (f) moveItem(f, null, "into"); setDragging(null); setDropTarget(null); }}>
         <For each={ws.collection.items}>{(it, i) => <Node item={it} path={[i()]} depth={0} />}</For>
@@ -118,17 +124,21 @@ export default function Sidebar() {
           </div>
         </>);
       }}</Show>
-      <div class="border-t border-zinc-800">
+      <div class="border-t border-zinc-800 max-h-[40%] flex flex-col">
         <div class={head}>
-          <span>Environments</span>
+          <span class="cursor-pointer hover:text-white" onClick={() => setEnvOpen(!envOpen())}>{envOpen() ? "▾" : "▸"} Environments</span>
           <button class="hover:text-white text-sm" title="Environments bearbeiten" onClick={() => setEditingEnvs(true)}>⚙</button>
         </div>
-        <div class="px-3 pb-3">
-          <select class="w-full" value={envName()} onChange={(e) => setEnvName(e.currentTarget.value)}>
-            <option value="">Keine Umgebung</option>
-            <For each={ws.environments.filter((e) => e.name !== GLOBALS)}>{(e) => <option value={e.name}>{e.name}</option>}</For>
-          </select>
-        </div>
+        <Show when={envOpen()}>
+          <div class="overflow-auto px-1 pb-2">
+            <For each={ws.environments}>{(e) => (
+              <div class="flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer hover:bg-zinc-800" classList={{ "bg-zinc-800": envName() === e.name }}
+                title={envName() === e.name ? "Aktiv, Klick zum Deaktivieren" : "Aktivieren"} onClick={() => setEnvName(envName() === e.name ? "" : e.name)}>
+                <span class="truncate flex-1">{e.name === GLOBALS ? "Globals" : e.name}</span>
+                <Show when={envName() === e.name}><span class="text-emerald-400">✓</span></Show>
+              </div>)}</For>
+          </div>
+        </Show>
       </div>
     </aside>
   );
