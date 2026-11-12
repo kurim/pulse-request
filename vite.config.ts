@@ -1,10 +1,12 @@
 import { defineConfig } from "vite";
 import solid from "vite-plugin-solid";
 import tailwind from "@tailwindcss/vite";
+import pkg from "./package.json";
 
 export default defineConfig({
   plugins: [solid(), tailwind()],
   clearScreen: false,
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   build: {
     rollupOptions: {
       input: ["index.html", "splash.html"],
