@@ -1,0 +1,59 @@
+# Changelog
+
+All notable changes to PulseRequest are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the year and month of the release, plus a patch counter that starts at 0 each month and goes up with every change. No leading zeros, so the version stays valid semver for Cargo, npm and Tauri.
+
+## [Unreleased]
+
+## [2026.11.0] - 2026-11-12
+
+### Added
+- This changelog, shown in the app via the info button next to Settings in the sidebar.
+
+### Changed
+- Versioning switched from `0.x.y` to calendar versioning `YEAR.MONTH.PATCH`.
+
+## [0.2.1] - 2026-11-12
+
+### Changed
+- Deleting requests, collections and folders in the sidebar now asks for confirmation.
+
+## [0.2.0] - 2026-11-11
+
+### Added
+- Settings dialog with UI language (German/English) and restoring open tabs on startup.
+- Splash screen in its own small borderless window; the main window shows once loaded.
+- Hover over `{{variable}}` shows the resolved value and its source (also in auth fields, value is editable); `{{variable}}` in script source is replaced before running.
+- Script editor: auto-closing brackets and quotes, `pm.`/`pr.` autocompletion, hover docs for the script API.
+- Duplicate requests/folders via context menu and Ctrl+D.
+- The main window remembers position, size and maximized state.
+- Import `.json`/`.yaml` files by dropping them on the window.
+- Environment export moved into the environment editor.
+
+### Changed
+- UI redesigned after Felix's mockup (logo header, top bar with tabs, environment/proxy/window controls, card tables, modal, empty state); themed select popup.
+- New app icon in the purple palette; bundle identifier is now `dev.pulserequest.desktop` (existing workspace is migrated).
+- `pm.request.url.query` includes disabled params and is writable; migration writes `pr`.
+- CodeMirror split into its own chunk.
+
+### Fixed
+- The bound environment is re-applied on tab switches only.
+
+## [0.1.0] - 2026-11-09
+
+First working version, built in five phases.
+
+### Added
+- Core: HTTP client, collections and environments stored on disk, variable substitution, proxy support, cookie jar, per-request timeout.
+- Script engine (QuickJS) with the `pm.*` API, `pm.test`/`pm.expect`, `pm.crypto` (including RSA-SHA256 signing), `pm.globals`, `pm.collectionVariables`, `pm.request.headers.upsert`, legacy Postman sandbox API and a `pr` alias for `pm`; migration button for legacy scripts.
+- Desktop app (Tauri v2, SolidJS, TailwindCSS, CodeMirror 6) with request tabs, custom title bar, purple theme, Docs tab per request and a console showing every sent request.
+- Import and export: OpenAPI 3.0/3.1, Postman v2.1 (including auth, scripts, variables, descriptions), `.pulse.json` bundles; native save/open dialogs.
+- Collection and folder overview with auth, scripts, variables and runs, inherited by children.
+- Auth: OAuth 2.0 (client credentials, password, authorization code with PKCE and refresh).
+- Environments: default environment per collection/folder, `file` and `secret` variables (OS keychain), native file picker.
+- Collection runner with iterations, CSV/JSON data files and test results.
+- Scripts tab with Before request / After response, Tests tab in the response.
+- Sidebar: drag & drop to sort and move, resizable panels, persisted order and folder state.
+- Form-data file fields in the Body tab.

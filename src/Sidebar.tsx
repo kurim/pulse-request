@@ -5,6 +5,7 @@ import logo from "./assets/logo.png";
 import { Ico, IconBtn, P } from "./icons";
 import { t } from "./i18n";
 import { setSettingsOpen } from "./Settings";
+import { setChangelogOpen } from "./Changelog";
 import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
 const [ctx, setCtx] = createSignal<{ x: number; y: number; path: Path } | null>(null);
@@ -136,9 +137,14 @@ export default function Sidebar() {
           </div>
         </>);
       }}</Show>
-      <button class="flex items-center gap-2.5 px-4 h-10 shrink-0 border-t border-line text-mute hover:text-[#e8e5eb] hover:bg-[#262033]" onClick={() => setSettingsOpen(true)}>
-        <Ico d={P.gear} size={16} />{t("Einstellungen", "Settings")}
-      </button>
+      <div class="flex shrink-0 border-t border-line text-mute">
+        <button class="flex-1 flex items-center gap-2.5 px-4 h-10 hover:text-[#e8e5eb] hover:bg-[#262033]" onClick={() => setSettingsOpen(true)}>
+          <Ico d={P.gear} size={16} />{t("Einstellungen", "Settings")}
+        </button>
+        <button class="flex items-center justify-center w-10 h-10 hover:text-[#e8e5eb] hover:bg-[#262033]" title={t("Änderungsprotokoll", "Changelog")} onClick={() => setChangelogOpen(true)}>
+          <Ico d={P.info} size={16} />
+        </button>
+      </div>
     </aside>
   );
 }

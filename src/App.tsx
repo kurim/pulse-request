@@ -7,6 +7,7 @@ import TitleBar, { applyProxy } from "./TitleBar";
 import { clamp, persisted, Splitter } from "./Resize";
 import Confirm from "./Confirm";
 import Settings, { settingsOpen } from "./Settings";
+import Changelog, { changelogOpen } from "./Changelog";
 import { t } from "./i18n";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
@@ -61,6 +62,7 @@ export default function App() {
       </div>
     </Show>
     <Show when={settingsOpen()}><Settings /></Show>
+    <Show when={changelogOpen()}><Changelog /></Show>
     <Confirm />
   </div>);
 }
