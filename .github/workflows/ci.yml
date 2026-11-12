@@ -73,3 +73,5 @@ jobs:
       - run: npm ci
       - run: clang --version # cc-rs braucht clang fuer ARM64
       - run: npx tauri build --target aarch64-pc-windows-msvc
+        env:
+          LIBCLANG_PATH: C:\Program Files\LLVM\bin

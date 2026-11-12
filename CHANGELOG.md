@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.4] - 2026-11-12
+
+### Fixed
+- ARM64 build failed because the script engine (rquickjs) ships no bindings for Windows ARM64; they are now generated during the ARM64 build (needs LLVM, see README).
+
 ## [2026.11.3] - 2026-11-12
 
 ### Fixed
