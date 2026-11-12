@@ -53,3 +53,22 @@ jobs:
       - if: steps.detect.outputs.present == 'true'
         shell: bash
         run: ./scripts/build.sh
+
+  # Windows on ARM (Snapdragon): cross-build of the installer on the x64 runner.
+  tauri-arm64:
+    name: Tauri build (Windows ARM64)
+    needs: rust
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx tauri build --target aarch64-pc-windows-msvc
