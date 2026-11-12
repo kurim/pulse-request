@@ -18,6 +18,7 @@ npm install
 npm run tauri dev     # App mit Hot-Reload starten
 npm run tauri build   # Installer (NSIS) bauen -> src-tauri/target/release/bundle
 npm run tauri build -- --target aarch64-pc-windows-msvc   # Windows ARM64 (Snapdragon); vorher: rustup target add aarch64-pc-windows-msvc + VS "ARM64 build tools"
+npm run build:all     # x64 + ARM64 in einem Lauf -> target\release-x64, target\release-aarch64 (je …\<target>\release\bundle)
 ```
 
 Daten liegen im App-Datenordner (`…/dev.pulserequest.desktop/workspace`). Mit der Umgebungsvariable `PULSE_WORKSPACE=<Ordner>` kann die App auf einen Git-Checkout einer Collection zeigen.

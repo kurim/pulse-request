@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.2] - 2026-11-12
+
+### Added
+- `npm run build:all` builds the x64 and ARM64 installers in one run, into `target\release-x64` and `target\release-aarch64`.
+
 ## [2026.11.1] - 2026-11-12
 
 ### Added
