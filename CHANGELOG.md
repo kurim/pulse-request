@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.5] - 2026-11-12
+
+### Changed
+- A new workspace now starts empty instead of with the httpbin sample collection; the sidebar shows a hint on how to create or import requests. Existing workspaces keep their data.
+
 ## [2026.11.4] - 2026-11-12
 
 ### Fixed

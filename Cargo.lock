@@ -2716,7 +2716,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-core"
-version = "2026.11.4"
+version = "2026.11.5"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -2732,7 +2732,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-request"
-version = "2026.11.4"
+version = "2026.11.5"
 dependencies = [
  "keyring",
  "pulse-core",
@@ -2748,7 +2748,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-script"
-version = "2026.11.4"
+version = "2026.11.5"
 dependencies = [
  "base64 0.22.1",
  "hex",

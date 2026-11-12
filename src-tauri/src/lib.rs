@@ -1,7 +1,7 @@
 //! Tauri shell: thin IPC layer over pulse-core (HTTP, storage) and pulse-script.
 mod secrets;
 use pulse_core::{
-    inherit_from, storage, vars, Client, Collection, Environment, Item, KeyValue, Method, Request,
+    inherit_from, storage, vars, Client, Collection, Environment, Item, KeyValue, Request,
     Scope,
 };
 use pulse_script::{LogLine, ScriptState, TestResult};
@@ -104,32 +104,6 @@ fn sent(req: &Request, vars: &HashMap<String, String>) -> Sent {
     }
 }
 
-fn sample() -> (Collection, Vec<Environment>) {
-    let mut get = Request::new("Get ip", Method::Get, "{{baseUrl}}/get");
-    get.headers
-        .push(KeyValue::new("Accept", "application/json"));
-    let mut post = Request::new("Echo body", Method::Post, "{{baseUrl}}/post");
-    post.body = pulse_core::Body::Raw {
-        kind: pulse_core::RawKind::Json,
-        content: "{\n  \"hello\": \"world\"\n}".into(),
-    };
-    post.pre_script = "pm.request.headers.set(\"X-Nonce\", pm.crypto.randomHex(8));".into();
-    let c = Collection {
-        name: "Sample".into(),
-        scope: Scope::default(),
-        items: vec![Item::Folder {
-            name: "httpbin".into(),
-            items: vec![Item::Request(get), Item::Request(post)],
-            scope: Scope::default(),
-        }],
-    };
-    let env = Environment {
-        name: "Development".into(),
-        variables: vec![KeyValue::new("baseUrl", "https://httpbin.org")],
-    };
-    (c, vec![env])
-}
-
 #[tauri::command]
 fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
     let dir = &app.dir;
@@ -140,7 +114,7 @@ fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
             e
         }),
         Err(_) if !dir.join("collection.json").exists() => {
-            let (c, e) = sample();
+            let (c, e) = (Collection { name: "Collection".into(), scope: Scope::default(), items: vec![] }, vec![]);
             storage::save_collection(dir, &c).map_err(|e| e.to_string())?;
             storage::save_environments(dir, &e).map_err(|e| e.to_string())?;
             (c, e)
@@ -573,6 +547,7 @@ fn default_headers(body: pulse_core::Body) -> Vec<pulse_core::DefaultHeader> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pulse_core::Method;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     #[test]

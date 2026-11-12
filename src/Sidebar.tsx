@@ -120,6 +120,9 @@ export default function Sidebar() {
       </div>
       <div class="flex-1 overflow-auto px-2 py-1" onDragOver={(e) => dragging() && e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); const f = dragging(); if (f) moveItem(f, null, "into"); setDragging(null); setDropTarget(null); }}>
+        <Show when={!ws.collection.items.length}>
+          <p class="px-3 py-6 text-xs text-mute text-center">{t("Noch leer. Lege mit + einen Request oder Ordner an oder importiere eine Collection (Teilen-Menü).", "Nothing here yet. Create a request or folder with +, or import a collection (share menu).")}</p>
+        </Show>
         <For each={ws.collection.items}>{(it, i) => <Node item={it} path={[i()]} depth={0} />}</For>
       </div>
       <Show when={ctx()}>{(c) => {
