@@ -16,3 +16,7 @@ hex = "0.4"
 base64 = "0.22"
 rand = "0.8"
 rsa = { version = "0.9", features = ["sha2", "pem"] }
+
+# rquickjs ships no prebuilt bindings for Windows ARM64; generate them (needs LLVM/libclang).
+[target.'cfg(all(windows, target_arch = "aarch64"))'.dependencies]
+rquickjs = { version = "0.9", features = ["bindgen"] }
