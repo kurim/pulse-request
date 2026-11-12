@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.3] - 2026-11-12
+
+### Fixed
+- ARM64 build (`npm run build:all`) failed with "failed to find tool clang": the script now looks for clang (PATH, Visual Studio, LLVM install) and explains how to install it if missing.
+
 ## [2026.11.2] - 2026-11-12
 
 ### Added

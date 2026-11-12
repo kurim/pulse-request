@@ -7,6 +7,22 @@ $builds = @(
   @{ Dir = 'release-x64';     Target = 'x86_64-pc-windows-msvc' },
   @{ Dir = 'release-aarch64'; Target = 'aarch64-pc-windows-msvc' }
 )
+# rquickjs/ring brauchen clang fuer ARM64 (cc-rs). Suche: PATH, Visual Studio (Llvm), LLVM-Installer.
+function Find-Clang {
+  if (Get-Command clang -ErrorAction SilentlyContinue) { return }
+  $dirs = @("$env:ProgramFiles\LLVM\bin")
+  $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+  if (Test-Path $vswhere) {
+    $vs = & $vswhere -latest -products * -property installationPath
+    if ($vs) { $dirs += "$vs\VC\Tools\Llvm\x64\bin", "$vs\VC\Tools\Llvm\ARM64\bin" }
+  }
+  foreach ($d in $dirs) {
+    if (Test-Path "$d\clang.exe") { $env:PATH = "$d;$env:PATH"; Write-Host "clang gefunden: $d"; return }
+  }
+  throw 'clang nicht gefunden (fuer ARM64 noetig). Installieren: winget install LLVM.LLVM  (danach neues Terminal) oder in Visual Studio "C++ Clang-Tools fuer Windows" aktivieren.'
+}
+Find-Clang
+
 foreach ($b in $builds) {
   $env:CARGO_TARGET_DIR = Join-Path (Get-Location) "target\$($b.Dir)"
   npx tauri build --target $b.Target
