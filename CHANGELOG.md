@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.1] - 2026-11-12
+
+### Added
+- Native Windows on ARM64 (Snapdragon) support: the CI now builds an ARM64 installer (`aarch64-pc-windows-msvc`).
+
 ## [2026.11.0] - 2026-11-12
 
 ### Added

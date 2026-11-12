@@ -17,6 +17,7 @@ Voraussetzungen: Rust (stable), Node 20+, unter Windows WebView2 (in Win 11 vori
 npm install
 npm run tauri dev     # App mit Hot-Reload starten
 npm run tauri build   # Installer (NSIS) bauen -> src-tauri/target/release/bundle
+npm run tauri build -- --target aarch64-pc-windows-msvc   # Windows ARM64 (Snapdragon); vorher: rustup target add aarch64-pc-windows-msvc + VS "ARM64 build tools"
 ```
 
 Daten liegen im App-Datenordner (`…/dev.pulserequest.desktop/workspace`). Mit der Umgebungsvariable `PULSE_WORKSPACE=<Ordner>` kann die App auf einen Git-Checkout einer Collection zeigen.
