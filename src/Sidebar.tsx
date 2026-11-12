@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { addItem, duplicateItem, dragging, dropTarget, editTree, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, ws, type DropPos, type Path } from "./store";
+import { askConfirm, addItem, duplicateItem, dragging, dropTarget, editTree, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, ws, type DropPos, type Path } from "./store";
 import { clamp, persisted, Splitter } from "./Resize";
 import logo from "./assets/logo.png";
 import { Ico, IconBtn, P } from "./icons";
@@ -61,13 +61,13 @@ function Node(p: { item: Item; path: Path; depth: number }) {
       <div class={row} classList={{ "bg-zinc-800! text-white font-medium": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, false)} onClick={() => openTab(p.path)} onContextMenu={onCtx(p.path)}>
         <span class={`w-9 shrink-0 text-[10px] font-bold tracking-wide ${METHOD_COLOR[(p.item as any).method as keyof typeof METHOD_COLOR]}`}>{(p.item as any).method}</span>
         {name()}
-        <button class={btn} title={t("Löschen", "Delete")} onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}><Ico d={P.x} size={13} sw={2} /></button>
+        <button class={btn} title={t("Löschen", "Delete")} onClick={(e) => { e.stopPropagation(); askDelete(p.path, p.item.name); }}><Ico d={P.x} size={13} sw={2} /></button>
       </div>}>
       {(f) => (<>
         <div class={row} classList={{ "bg-zinc-800! text-white font-medium": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, true)} onContextMenu={onCtx(p.path)} onClick={() => { setOpen(true); openTab(p.path); }}>
           <span class="text-mute hover:text-white" onClick={(e) => { e.stopPropagation(); setOpen(!open()); }}><Ico d={open() ? P.down : P.right} size={14} sw={2} /></span>{name()}
           <button class={btn} title={t("Request hinzufügen", "Add request")} onClick={(e) => { e.stopPropagation(); setOpen(true); addItem(p.path, newRequest()); }}><Ico d={P.plus} size={13} sw={2} /></button>
-          <button class={btn} title={t("Löschen", "Delete")} onClick={(e) => { e.stopPropagation(); removeItem(p.path); }}><Ico d={P.x} size={13} sw={2} /></button>
+          <button class={btn} title={t("Löschen", "Delete")} onClick={(e) => { e.stopPropagation(); askDelete(p.path, p.item.name); }}><Ico d={P.x} size={13} sw={2} /></button>
         </div>
         <Show when={open()}>
           <For each={f().items}>{(c, i) => <Node item={c} path={[...p.path, i()]} depth={p.depth + 1} />}</For>
@@ -96,6 +96,9 @@ function ShareMenu() {
     </span>
   );
 }
+
+const askDelete = (path: Path, name: string) =>
+  askConfirm(t(`„${name}“ wirklich löschen?`, `Really delete "${name}"?`), () => removeItem(path));
 
 export default function Sidebar() {
   const head = "flex items-center justify-between px-4 pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-mute";
@@ -129,7 +132,7 @@ export default function Sidebar() {
             <button class={mi} onClick={go(() => exportOpenApi(true, path))}>Export: OpenAPI YAML</button>
             <button class={mi} onClick={go(() => exportOpenApi(false, path))}>Export: OpenAPI JSON</button>
             <Show when={path.length}><button class={`${mi} flex justify-between`} onClick={go(() => duplicateItem(path))}>{t("Duplizieren", "Duplicate")}<span class="text-mute">Ctrl+D</span></button></Show>
-            <button class={`${mi} text-red-400`} onClick={go(() => removeItem(path))}>{t("Löschen", "Delete")}</button>
+            <button class={`${mi} text-red-400`} onClick={go(() => askDelete(path, itemAt(path)?.name ?? ws.collection.name))}>{t("Löschen", "Delete")}</button>
           </div>
         </>);
       }}</Show>
