@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.8] - 2026-11-13
+
+### Changed
+- Releases are now built automatically: pushing a version tag publishes the Windows installers (x64 and ARM64) on GitHub, using the matching section of this changelog as the release notes.
+
 ## [2026.11.7] - 2026-11-13
 
 ### Added

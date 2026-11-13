@@ -25,53 +25,15 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
 
-  # Runs once the Tauri shell (Phase 3) exists in src-tauri/.
-  tauri:
-    name: Tauri build (${{ matrix.os }})
-    needs: rust
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest]
-    steps:
-      - uses: actions/checkout@v6
-      - id: detect
-        shell: bash
-        run: |
-          if [ -f src-tauri/tauri.conf.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; fi
-      - if: steps.detect.outputs.present == 'true'
-        uses: dtolnay/rust-toolchain@stable
-      - if: steps.detect.outputs.present == 'true'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: ". -> target"
-      - if: steps.detect.outputs.present == 'true'
-        uses: actions/setup-node@v6
-        with:
-          node-version: 22
-      - if: steps.detect.outputs.present == 'true'
-        shell: bash
-        run: ./scripts/build.sh
-
-  # Windows on ARM (Snapdragon): cross-build of the installer on the x64 runner.
-  tauri-arm64:
-    name: Tauri build (Windows ARM64)
-    needs: rust
+  # Frontend: type check only (no bundling, no Tauri build).
+  frontend:
+    name: Frontend (tsc)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-pc-windows-msvc
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: ". -> target"
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+          cache: npm
       - run: npm ci
-      - run: clang --version # cc-rs braucht clang fuer ARM64
-      - run: npx tauri build --target aarch64-pc-windows-msvc
-        env:
-          LIBCLANG_PATH: C:\Program Files\LLVM\bin
+      - run: npx tsc --noEmit
