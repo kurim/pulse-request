@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PulseRequest",
-  "version": "2026.11.5",
-  "identifier": "dev.pulserequest.desktop",
+  "version": "2026.11.6",
+  "identifier": "de.kurim.pulserequest",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
