@@ -40,7 +40,10 @@ impl Vault {
         let mut salt = [0u8; 16];
         getrandom::fill(&mut salt).map_err(|e| Error::Vault(e.to_string()))?;
         let (_, v) = derive(password, &salt)?;
-        let f = VaultFile { salt: B64.encode(salt), check: v.seal(CHECK) };
+        let f = VaultFile {
+            salt: B64.encode(salt),
+            check: v.seal(CHECK),
+        };
         std::fs::create_dir_all(dir)?;
         std::fs::write(dir.join(FILE), serde_json::to_string_pretty(&f)? + "\n")?;
         Ok(v)
@@ -48,7 +51,9 @@ impl Vault {
 
     pub fn unlock(dir: &Path, password: &str) -> Result<Vault> {
         let f: VaultFile = serde_json::from_slice(&std::fs::read(dir.join(FILE))?)?;
-        let salt = B64.decode(&f.salt).map_err(|e| Error::Vault(e.to_string()))?;
+        let salt = B64
+            .decode(&f.salt)
+            .map_err(|e| Error::Vault(e.to_string()))?;
         let (_, v) = derive(password, &salt)?;
         match v.open(&f.check) {
             Some(c) if c == CHECK => Ok(v),
@@ -71,7 +76,9 @@ impl Vault {
     /// Plain text; values without the prefix (not yet encrypted) pass through unchanged.
     /// `None` if the value is encrypted but cannot be decrypted.
     pub fn open(&self, s: &str) -> Option<String> {
-        let Some(b) = s.strip_prefix(PREFIX) else { return Some(s.into()) };
+        let Some(b) = s.strip_prefix(PREFIX) else {
+            return Some(s.into());
+        };
         let b = B64.decode(b).ok().filter(|b| b.len() > 12)?;
         let p = self.0.decrypt(Nonce::from_slice(&b[..12]), &b[12..]).ok()?;
         String::from_utf8(p).ok()
@@ -82,7 +89,11 @@ impl Vault {
             Auth::Bearer { token } => *token = f(self, token),
             Auth::Basic { password, .. } => *password = f(self, password),
             Auth::ApiKey { value, .. } => *value = f(self, value),
-            Auth::OAuth2 { client_secret, password, .. } => {
+            Auth::OAuth2 {
+                client_secret,
+                password,
+                ..
+            } => {
                 *client_secret = f(self, client_secret);
                 *password = f(self, password);
             }
@@ -125,14 +136,22 @@ impl Vault {
 
     pub fn seal_environments(&self, envs: &[Environment]) -> Vec<Environment> {
         let mut envs = envs.to_vec();
-        for v in envs.iter_mut().flat_map(|e| &mut e.variables).filter(|v| v.kind == VarKind::Secret) {
+        for v in envs
+            .iter_mut()
+            .flat_map(|e| &mut e.variables)
+            .filter(|v| v.kind == VarKind::Secret)
+        {
             v.value = self.seal(&v.value);
         }
         envs
     }
 
     pub fn open_environments(&self, envs: &mut [Environment]) {
-        for v in envs.iter_mut().flat_map(|e| &mut e.variables).filter(|v| v.kind == VarKind::Secret) {
+        for v in envs
+            .iter_mut()
+            .flat_map(|e| &mut e.variables)
+            .filter(|v| v.kind == VarKind::Secret)
+        {
             v.value = self.open(&v.value).unwrap_or_default();
         }
     }
@@ -151,11 +170,21 @@ mod tests {
         let v2 = Vault::unlock(d.path(), "pw").unwrap();
 
         let mut r = Request::new("a", Method::Get, "http://x");
-        r.auth = Auth::Bearer { token: "TOKEN".into() };
-        let c = Collection { name: "c".into(), scope: Scope::default(), items: vec![Item::Request(r)] };
+        r.auth = Auth::Bearer {
+            token: "TOKEN".into(),
+        };
+        let c = Collection {
+            name: "c".into(),
+            scope: Scope::default(),
+            items: vec![Item::Request(r)],
+        };
         let sealed = v.seal_collection(&c);
-        let Item::Request(sr) = &sealed.items[0] else { panic!() };
-        let Auth::Bearer { token } = &sr.auth else { panic!() };
+        let Item::Request(sr) = &sealed.items[0] else {
+            panic!()
+        };
+        let Auth::Bearer { token } = &sr.auth else {
+            panic!()
+        };
         assert!(token.starts_with(PREFIX) && !token.contains("TOKEN"));
         assert_eq!(*token, v.seal("TOKEN")); // stable between saves
         let mut back = sealed;
@@ -164,8 +193,11 @@ mod tests {
 
         let mut s = KeyValue::new("pem", "SECRET");
         s.kind = VarKind::Secret;
-        let env = Environment { name: "e".into(), variables: vec![s, KeyValue::new("a", "plain")] };
-        let mut e = v.seal_environments(&[env.clone()]);
+        let env = Environment {
+            name: "e".into(),
+            variables: vec![s, KeyValue::new("a", "plain")],
+        };
+        let mut e = v.seal_environments(std::slice::from_ref(&env));
         assert!(e[0].variables[0].value.starts_with(PREFIX));
         assert_eq!(e[0].variables[1].value, "plain");
         v2.open_environments(&mut e);

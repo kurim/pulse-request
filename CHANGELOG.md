@@ -12,6 +12,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 ### Added
 - Password protection: on first start PulseRequest asks you to set a password (you can postpone it and set it later under Settings). Credentials stored in your workspace files (Bearer tokens, passwords, API keys, OAuth client secrets and secret environment variables) are then saved encrypted (Argon2id + ChaCha20-Poly1305) and the app asks for the password at startup. Existing plain-text credentials are encrypted when you set the password. There is no password recovery: if you forget it, the encrypted values are lost. Plain-text variables, URLs and scripts stay readable; mark a variable as Secret to encrypt it. Exports (.pulse.json) are not encrypted.
 
+## [2026.11.6] - 2026-11-13
+
+### Changed
+- The app identifier is now `de.kurim.pulserequest` (was `dev.pulserequest.desktop`). On first start your workspace and saved settings are copied over from the old folder automatically; the old folder is left untouched and can be deleted later.
+
 ## [2026.11.5] - 2026-11-12
 
 ### Changed

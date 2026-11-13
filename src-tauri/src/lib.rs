@@ -1,8 +1,7 @@
 //! Tauri shell: thin IPC layer over pulse-core (HTTP, storage) and pulse-script.
 mod secrets;
 use pulse_core::{
-    inherit_from, storage, vars, Client, Collection, Environment, Item, KeyValue, Request,
-    Scope,
+    inherit_from, storage, vars, Client, Collection, Environment, Item, KeyValue, Request, Scope,
 };
 use pulse_script::{LogLine, ScriptState, TestResult};
 use serde::Serialize;
@@ -114,18 +113,28 @@ fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
         return Err("locked".into());
     }
     let (collection, environments) = match storage::load_collection(dir) {
-        Ok(mut c) => ({
-            if let Some(v) = vault.as_ref() {
-                v.open_collection(&mut c);
-            }
-            c
-        }, {
-            let mut e = storage::load_environments(dir).map_err(|e| e.to_string())?;
-            secrets::fill(dir, &mut e, vault.as_ref());
-            e
-        }),
+        Ok(mut c) => (
+            {
+                if let Some(v) = vault.as_ref() {
+                    v.open_collection(&mut c);
+                }
+                c
+            },
+            {
+                let mut e = storage::load_environments(dir).map_err(|e| e.to_string())?;
+                secrets::fill(dir, &mut e, vault.as_ref());
+                e
+            },
+        ),
         Err(_) if !dir.join("collection.json").exists() => {
-            let (c, e) = (Collection { name: "Collection".into(), scope: Scope::default(), items: vec![] }, vec![]);
+            let (c, e) = (
+                Collection {
+                    name: "Collection".into(),
+                    scope: Scope::default(),
+                    items: vec![],
+                },
+                vec![],
+            );
             storage::save_collection(dir, &c).map_err(|e| e.to_string())?;
             storage::save_environments(dir, &e).map_err(|e| e.to_string())?;
             (c, e)
@@ -228,7 +237,10 @@ fn write_collection(app: &App, c: &Collection) -> Result<(), String> {
 /// "none" (no password set yet), "locked" or "unlocked".
 #[tauri::command]
 fn vault_status(app: State<'_, App>) -> &'static str {
-    match (app.vault.lock().unwrap().is_some(), pulse_core::vault::exists(&app.dir)) {
+    match (
+        app.vault.lock().unwrap().is_some(),
+        pulse_core::vault::exists(&app.dir),
+    ) {
         (true, _) => "unlocked",
         (false, true) => "locked",
         (false, false) => "none",
@@ -260,7 +272,8 @@ fn vault_enable(app: State<'_, App>, password: String) -> Result<(), String> {
     let v = pulse_core::vault::Vault::create(&app.dir, &password).map_err(|e| e.to_string())?;
     if let Some((c, e)) = old {
         storage::save_collection(&app.dir, &v.seal_collection(&c)).map_err(|e| e.to_string())?;
-        storage::save_environments(&app.dir, &v.seal_environments(&e)).map_err(|e| e.to_string())?;
+        storage::save_environments(&app.dir, &v.seal_environments(&e))
+            .map_err(|e| e.to_string())?;
     }
     *app.vault.lock().unwrap() = Some(v);
     Ok(())
@@ -542,7 +555,41 @@ fn app_ready(app: tauri::AppHandle) {
     }
 }
 
+fn copy_dir(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for e in std::fs::read_dir(from)? {
+        let e = e?;
+        let t = to.join(e.file_name());
+        if e.file_type()?.is_dir() {
+            copy_dir(&e.path(), &t)?;
+        } else {
+            std::fs::copy(e.path(), t)?;
+        }
+    }
+    Ok(())
+}
+
+/// Identifier changed from dev.pulserequest.desktop to de.kurim.pulserequest: copy the old data
+/// (workspace in %APPDATA%, WebView/localStorage in %LOCALAPPDATA%) once. The old folders stay.
+/// Must run before the WebView starts, hence before the Tauri builder.
+fn migrate_identifier() {
+    for var in ["APPDATA", "LOCALAPPDATA"] {
+        let Some(base) = std::env::var_os(var).map(PathBuf::from) else {
+            continue;
+        };
+        let (old, new) = (
+            base.join("dev.pulserequest.desktop"),
+            base.join("de.kurim.pulserequest"),
+        );
+        if old.exists() && !new.exists() {
+            let _ = copy_dir(&old, &new);
+        }
+    }
+}
+
 pub fn run() {
+    #[cfg(windows)]
+    migrate_identifier();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         // Position/size/maximized of the main window only. Not VISIBLE (app_ready shows it after load),
@@ -561,7 +608,9 @@ pub fn run() {
             // PULSE_WORKSPACE lets you point the app at a git checkout of a collection.
             let data = app.path().app_data_dir()?;
             // The identifier used to end in `.app`; move the old workspace over once.
-            let old = data.with_file_name("dev.pulserequest.app").join("workspace");
+            let old = data
+                .with_file_name("dev.pulserequest.app")
+                .join("workspace");
             if !data.join("workspace").exists() && old.exists() {
                 std::fs::create_dir_all(&data)?;
                 let _ = std::fs::rename(&old, data.join("workspace"));

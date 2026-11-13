@@ -52,7 +52,11 @@ fn get(name: &str) -> Result<String, String> {
 /// Moves secret values into the keychain and returns copies safe to write to disk.
 /// Fails (instead of falling back to plain text) if the keychain is unavailable.
 /// With a password vault the values are encrypted into the JSON instead (no keychain).
-pub fn store(dir: &Path, envs: &[Environment], vault: Option<&Vault>) -> Result<Vec<Environment>, String> {
+pub fn store(
+    dir: &Path,
+    envs: &[Environment],
+    vault: Option<&Vault>,
+) -> Result<Vec<Environment>, String> {
     if let Some(v) = vault {
         return Ok(v.seal_environments(envs));
     }
