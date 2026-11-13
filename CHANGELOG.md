@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.9] - 2026-11-13
+
+### Added
+- Each release now also includes a portable version (ZIP with the plain `.exe`, no installer) for Windows x64 and ARM64.
+
 ## [2026.11.8] - 2026-11-13
 
 ### Changed

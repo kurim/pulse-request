@@ -45,6 +45,8 @@ jobs:
           |---|---|---|
           | ``PulseRequest-$tagName-win-x64-setup.exe`` | Windows 10/11, Intel/AMD (x64) | Installer (NSIS), WebView2 wird bei Bedarf nachgeladen |
           | ``PulseRequest-$tagName-win-arm64-setup.exe`` | Windows 11 on ARM (z. B. Snapdragon) | Installer (NSIS), WebView2 wird bei Bedarf nachgeladen |
+          | ``PulseRequest-$tagName-win-x64-portable.zip`` | Windows 10/11, Intel/AMD (x64) | Portable, nur die .exe, keine Installation (WebView2 muss vorhanden sein) |
+          | ``PulseRequest-$tagName-win-arm64-portable.zip`` | Windows 11 on ARM (z. B. Snapdragon) | Portable, nur die .exe, keine Installation (WebView2 muss vorhanden sein) |
 
           ## Changelog
 
@@ -72,6 +74,7 @@ jobs:
             $f = Get-ChildItem "target/$($p[0])/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
             if (-not $f) { throw "Kein Installer fuer $($p[0])" }
             Copy-Item $f.FullName "dist/PulseRequest-$t-win-$($p[1])-setup.exe"
+            Compress-Archive "target/$($p[0])/release/pulse-request.exe" "dist/PulseRequest-$t-win-$($p[1])-portable.zip"
           }
 
       - name: Create GitHub Release
@@ -80,4 +83,6 @@ jobs:
           name: PulseRequest ${{ github.ref_name }}
           prerelease: ${{ contains(github.ref_name, '-') }}
           body_path: release-notes.md
-          files: dist/*.exe
+          files: |
+            dist/*.exe
+            dist/*.zip
