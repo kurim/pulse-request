@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.6] - 2026-11-13
+
+### Changed
+- The app identifier is now `de.kurim.pulserequest` (was `dev.pulserequest.desktop`). On first start your workspace and saved settings are copied over from the old folder automatically; the old folder is left untouched and can be deleted later.
+
 ## [2026.11.5] - 2026-11-12
 
 ### Changed

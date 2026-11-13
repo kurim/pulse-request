@@ -21,6 +21,6 @@ npm run tauri build -- --target aarch64-pc-windows-msvc   # Windows ARM64 (Snapd
 npm run build:all     # (braucht clang, wird automatisch gesucht) x64 + ARM64 in einem Lauf -> target\release-x64, target\release-aarch64 (je …\<target>\release\bundle)
 ```
 
-Daten liegen im App-Datenordner (`…/dev.pulserequest.desktop/workspace`). Mit der Umgebungsvariable `PULSE_WORKSPACE=<Ordner>` kann die App auf einen Git-Checkout einer Collection zeigen.
+Daten liegen im App-Datenordner (`…/de.kurim.pulserequest/workspace`). Mit der Umgebungsvariable `PULSE_WORKSPACE=<Ordner>` kann die App auf einen Git-Checkout einer Collection zeigen.
 
 `cargo test --workspace` führt die Rust-Tests aus, `scripts/build.sh` alle Checks plus Build.
