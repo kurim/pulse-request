@@ -1,7 +1,7 @@
 //! File and secret environment variables.
 //! Secrets live in the OS keychain (Windows Credential Manager, macOS Keychain, Linux keyutils),
 //! never in the workspace files. File variables are read when a request is sent.
-use pulse_core::{Environment, KeyValue, VarKind};
+use pulse_core::{vault::Vault, Environment, KeyValue, VarKind};
 use std::path::Path;
 
 fn entry(name: &str) -> Result<keyring::Entry, String> {
@@ -51,7 +51,15 @@ fn get(name: &str) -> Result<String, String> {
 
 /// Moves secret values into the keychain and returns copies safe to write to disk.
 /// Fails (instead of falling back to plain text) if the keychain is unavailable.
-pub fn store(dir: &Path, envs: &[Environment]) -> Result<Vec<Environment>, String> {
+/// With a password vault the values are encrypted into the JSON instead (no keychain).
+pub fn store(
+    dir: &Path,
+    envs: &[Environment],
+    vault: Option<&Vault>,
+) -> Result<Vec<Environment>, String> {
+    if let Some(v) = vault {
+        return Ok(v.seal_environments(envs));
+    }
     let mut out = envs.to_vec();
     for env in &mut out {
         for v in env
@@ -74,12 +82,15 @@ pub fn store(dir: &Path, envs: &[Environment]) -> Result<Vec<Environment>, Strin
 }
 
 /// Fills secret values back in from the keychain (missing ones stay empty).
-pub fn fill(dir: &Path, envs: &mut [Environment]) {
+pub fn fill(dir: &Path, envs: &mut [Environment], vault: Option<&Vault>) {
+    if let Some(v) = vault {
+        v.open_environments(envs);
+    }
     for env in envs {
         for v in env
             .variables
             .iter_mut()
-            .filter(|v| v.kind == VarKind::Secret)
+            .filter(|v| v.kind == VarKind::Secret && v.value.is_empty())
         {
             if let Ok(p) = get(&format!("{}|{}|{}", dir.display(), env.name, v.key)) {
                 v.value = p;
@@ -157,7 +168,7 @@ mod tests {
             name: "e".into(),
             variables: vec![s, KeyValue::new("a", "b")],
         };
-        let out = store(Path::new("/w"), &[env]).unwrap();
+        let out = store(Path::new("/w"), &[env], None).unwrap();
         assert_eq!(out[0].variables[0].value, "");
         assert_eq!(out[0].variables[1].value, "b");
 

@@ -20,6 +20,8 @@ struct App {
     running: Mutex<HashMap<String, AbortHandle>>,
     /// Last saved collection, so single-request saves need no full tree from the UI.
     mirror: Mutex<Option<Collection>>,
+    /// Set once the workspace password was entered; secrets are encrypted on disk while present.
+    vault: Mutex<Option<pulse_core::vault::Vault>>,
 }
 
 #[derive(Serialize)]
@@ -106,12 +108,24 @@ fn sent(req: &Request, vars: &HashMap<String, String>) -> Sent {
 #[tauri::command]
 fn load_workspace(app: State<'_, App>) -> Result<Workspace, String> {
     let dir = &app.dir;
+    let vault = app.vault.lock().unwrap();
+    if vault.is_none() && pulse_core::vault::exists(dir) {
+        return Err("locked".into());
+    }
     let (collection, environments) = match storage::load_collection(dir) {
-        Ok(c) => (c, {
-            let mut e = storage::load_environments(dir).map_err(|e| e.to_string())?;
-            secrets::fill(dir, &mut e);
-            e
-        }),
+        Ok(mut c) => (
+            {
+                if let Some(v) = vault.as_ref() {
+                    v.open_collection(&mut c);
+                }
+                c
+            },
+            {
+                let mut e = storage::load_environments(dir).map_err(|e| e.to_string())?;
+                secrets::fill(dir, &mut e, vault.as_ref());
+                e
+            },
+        ),
         Err(_) if !dir.join("collection.json").exists() => {
             let (c, e) = (
                 Collection {
@@ -210,10 +224,65 @@ fn set_proxy(app: State<'_, App>, url: String) -> Result<(), String> {
     Ok(())
 }
 
+/// Writes the collection, with credentials encrypted when a password is set.
+fn write_collection(app: &App, c: &Collection) -> Result<(), String> {
+    let vault = app.vault.lock().unwrap();
+    let r = match vault.as_ref() {
+        Some(v) => storage::save_collection(&app.dir, &v.seal_collection(c)),
+        None => storage::save_collection(&app.dir, c),
+    };
+    r.map_err(|e| e.to_string())
+}
+
+/// "none" (no password set yet), "locked" or "unlocked".
+#[tauri::command]
+fn vault_status(app: State<'_, App>) -> &'static str {
+    match (
+        app.vault.lock().unwrap().is_some(),
+        pulse_core::vault::exists(&app.dir),
+    ) {
+        (true, _) => "unlocked",
+        (false, true) => "locked",
+        (false, false) => "none",
+    }
+}
+
+#[tauri::command]
+fn vault_unlock(app: State<'_, App>, password: String) -> Result<(), String> {
+    let v = pulse_core::vault::Vault::unlock(&app.dir, &password).map_err(|e| e.to_string())?;
+    *app.vault.lock().unwrap() = Some(v);
+    Ok(())
+}
+
+/// Sets the password and re-saves the workspace so existing plaintext credentials get encrypted.
+#[tauri::command]
+fn vault_enable(app: State<'_, App>, password: String) -> Result<(), String> {
+    if password.is_empty() {
+        return Err("empty password".into());
+    }
+    if pulse_core::vault::exists(&app.dir) {
+        return Err("password already set".into());
+    }
+    // Read everything (secrets from the keychain) before the vault exists, then write it back sealed.
+    let old = storage::load_collection(&app.dir).ok().map(|c| {
+        let mut e = storage::load_environments(&app.dir).unwrap_or_default();
+        secrets::fill(&app.dir, &mut e, None);
+        (c, e)
+    });
+    let v = pulse_core::vault::Vault::create(&app.dir, &password).map_err(|e| e.to_string())?;
+    if let Some((c, e)) = old {
+        storage::save_collection(&app.dir, &v.seal_collection(&c)).map_err(|e| e.to_string())?;
+        storage::save_environments(&app.dir, &v.seal_environments(&e))
+            .map_err(|e| e.to_string())?;
+    }
+    *app.vault.lock().unwrap() = Some(v);
+    Ok(())
+}
+
 #[tauri::command]
 fn save_collection(app: State<'_, App>, collection: Collection) -> Result<(), String> {
     let mut mirror = app.mirror.lock().unwrap();
-    storage::save_collection(&app.dir, &collection).map_err(|e| e.to_string())?;
+    write_collection(&app, &collection)?;
     *mirror = Some(collection);
     Ok(())
 }
@@ -229,7 +298,7 @@ fn save_request(app: State<'_, App>, path: Vec<usize>, request: Request) -> Resu
         match items.get_mut(*i) {
             Some(Item::Request(r)) if last => {
                 *r = request;
-                return storage::save_collection(&app.dir, c).map_err(|e| e.to_string());
+                return write_collection(&app, c);
             }
             Some(Item::Folder { items: sub, .. }) if !last => items = sub,
             _ => break,
@@ -240,7 +309,7 @@ fn save_request(app: State<'_, App>, path: Vec<usize>, request: Request) -> Resu
 
 #[tauri::command]
 fn save_environments(app: State<'_, App>, environments: Vec<Environment>) -> Result<(), String> {
-    let safe = secrets::store(&app.dir, &environments)?;
+    let safe = secrets::store(&app.dir, &environments, app.vault.lock().unwrap().as_ref())?;
     storage::save_environments(&app.dir, &safe).map_err(|e| e.to_string())
 }
 
@@ -556,12 +625,16 @@ pub fn run() {
                 dir,
                 running: Mutex::default(),
                 mirror: Mutex::default(),
+                vault: Mutex::default(),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             app_ready,
             load_workspace,
+            vault_status,
+            vault_unlock,
+            vault_enable,
             save_collection,
             save_request,
             save_environments,

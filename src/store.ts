@@ -17,6 +17,9 @@ export const [ws, setWs] = createStore<{ collection: Collection; environments: E
 export const [workspacePath, setWorkspacePath] = createSignal("");
 export const [loaded, setLoaded] = createSignal(false);
 export const [loadError, setLoadError] = createSignal("");
+/** Password state of the workspace; `vaultPrompt` is set while the password dialog is shown. */
+export const [vault, setVault] = createSignal("unlocked");
+export const [vaultPrompt, setVaultPrompt] = createSignal("");
 /** `selected` is the active tab; `tabs` are the open request paths. */
 export const [selected, setSelected] = createSignal<Path | null>(null);
 export const [tabs, setTabs] = createSignal<Path[]>([]);
@@ -272,6 +275,10 @@ export { newRequest };
 
 export async function init() {
   try {
+    const st = await invoke<string>("vault_status");
+    setVault(st);
+    // First start: ask for a password (skippable, can be set later in Settings).
+    if (st === "locked" || (st === "none" && !localStorage.getItem("pulse.noVault"))) return setVaultPrompt(st);
     const w = await invoke<Workspace>("load_workspace");
     if (!w.environments.some((e) => e.name === GLOBALS)) w.environments.push({ name: GLOBALS, variables: [] });
     setWs({ collection: w.collection, environments: w.environments });

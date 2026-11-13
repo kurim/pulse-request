@@ -7,6 +7,7 @@ pub mod openapi;
 pub mod postman;
 pub mod storage;
 pub mod vars;
+pub mod vault;
 
 pub use http::{
     applied_defaults, client, client_with_proxy, default_headers, execute, Client, DefaultHeader,
@@ -29,6 +30,8 @@ pub enum Error {
     Header(String),
     #[error("oauth error: {0}")]
     OAuth(String),
+    #[error("{0}")]
+    Vault(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
