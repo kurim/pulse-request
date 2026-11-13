@@ -7,6 +7,7 @@ import TitleBar, { applyProxy } from "./TitleBar";
 import { clamp, persisted, Splitter } from "./Resize";
 import Confirm from "./Confirm";
 import Settings, { settingsOpen } from "./Settings";
+import VaultPrompt from "./VaultPrompt";
 import Changelog, { changelogOpen } from "./Changelog";
 import { t } from "./i18n";
 import TabBar from "./TabBar";
@@ -62,6 +63,7 @@ export default function App() {
       </div>
     </Show>
     <Show when={settingsOpen()}><Settings /></Show>
+    <VaultPrompt />
     <Show when={changelogOpen()}><Changelog /></Show>
     <Confirm />
   </div>);

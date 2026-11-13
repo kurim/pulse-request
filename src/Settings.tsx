@@ -1,7 +1,7 @@
-import { createSignal } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import Select from "./Select";
 import { lang, setLang, t, type Lang } from "./i18n";
-import { restoreTabs, setRestoreTabs } from "./store";
+import { restoreTabs, setRestoreTabs, setVaultPrompt, vault } from "./store";
 
 export const [settingsOpen, setSettingsOpen] = createSignal(false);
 
@@ -19,6 +19,12 @@ export default function Settings() {
           <span>{t("Geöffnete Tabs beim Start wiederherstellen", "Restore open tabs on startup")}</span>
           <input type="checkbox" class="!p-0 !w-[15px] !h-[15px] accent-emerald-500" checked={restoreTabs()} onChange={(e) => setRestoreTabs(e.currentTarget.checked)} />
         </label>
+        <div class={row}>
+          <span>{t("Passwort für Zugangsdaten (Tokens, Secrets)", "Password for credentials (tokens, secrets)")}</span>
+          <Show when={vault() === "none"} fallback={<span class="text-xs opacity-70">{t("aktiv", "enabled")}</span>}>
+            <button class="px-3 h-[30px] bg-field border border-edge rounded-lg hover:bg-[#262033]" onClick={() => { setSettingsOpen(false); setVaultPrompt("none"); }}>{t("Festlegen", "Set")}</button>
+          </Show>
+        </div>
         <button class="self-end mt-4 px-[18px] h-[34px] bg-emerald-600 hover:bg-[#8a74a0] text-white font-semibold rounded-[9px]" onClick={() => setSettingsOpen(false)}>{t("Fertig", "Done")}</button>
       </div>
     </div>
