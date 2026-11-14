@@ -394,16 +394,27 @@ fn schema_of(v: &Value) -> Value {
     }
 }
 
+/// Requests with their folder tag and the auth they inherit (nearest folder that sets one, else the root's).
+type Walked<'a> = (Option<&'a str>, &'a Request, &'a Auth);
+
 fn walk<'a>(
     items: &'a [Item],
     tag: Option<&'a str>,
-    out: &mut Vec<(Option<&'a str>, &'a Request)>,
+    inherited: &'a Auth,
+    out: &mut Vec<Walked<'a>>,
 ) {
     for it in items {
         match it {
-            Item::Request(r) => out.push((tag, r)),
+            Item::Request(r) => out.push((tag, r, inherited)),
             // nested folders collapse to their top-most-below-root name's own name
-            Item::Folder { name, items, .. } => walk(items, Some(name), out),
+            Item::Folder { name, items, scope } => {
+                let a = if scope.auth == Auth::Inherit {
+                    inherited
+                } else {
+                    &scope.auth
+                };
+                walk(items, Some(name), a, out)
+            }
         }
     }
 }
@@ -411,13 +422,13 @@ fn walk<'a>(
 /// Builds an OpenAPI 3.0.3 document. `base_url` (usually the env's `baseUrl`) becomes `servers[0]`.
 pub fn export(c: &Collection, base_url: Option<&str>) -> Value {
     let mut reqs = vec![];
-    walk(&c.items, None, &mut reqs);
+    walk(&c.items, None, &c.scope.auth, &mut reqs);
     let mut paths = Map::new();
     let mut schemes = Map::new();
     let mut server = base_url.map(String::from);
     let mut ids: Vec<String> = vec![];
 
-    for (tag, r) in reqs {
+    for (tag, r, inherited) in reqs {
         let (path, srv) = split_url(&r.url);
         server = server.or(srv);
         let mut op = Map::new();
@@ -499,9 +510,8 @@ pub fn export(c: &Collection, base_url: Option<&str>) -> Value {
         if let Some((mt, m)) = content {
             op.insert("requestBody".into(), json!({"content": {mt: m}}));
         }
-        // shortcut: folder-level auth is ignored here, only the collection's is inherited
         let auth = match &r.auth {
-            Auth::Inherit => &c.scope.auth,
+            Auth::Inherit => inherited,
             a => a,
         };
         let (scheme_name, scheme) = match auth {
@@ -648,10 +658,15 @@ paths:
             let back = import(&text).unwrap();
             let mut a = vec![];
             let mut b = vec![];
-            walk(&i.collection.items, None, &mut a);
-            walk(&back.collection.items, None, &mut b);
+            walk(&i.collection.items, None, &i.collection.scope.auth, &mut a);
+            walk(
+                &back.collection.items,
+                None,
+                &back.collection.scope.auth,
+                &mut b,
+            );
             assert_eq!(a.len(), b.len());
-            for ((_, x), (_, y)) in a.iter().zip(&b) {
+            for ((_, x, _), (_, y, _)) in a.iter().zip(&b) {
                 assert_eq!((x.method, &x.url), (y.method, &y.url));
             }
             assert_eq!(
@@ -659,6 +674,29 @@ paths:
                 "https://api.example.com"
             );
         }
+    }
+
+    #[test]
+    fn export_uses_folder_auth() {
+        let i = import(SPEC).unwrap();
+        let mut c = i.collection;
+        c.scope.auth = Auth::None;
+        let Item::Folder { scope, .. } = &mut c.items[0] else {
+            panic!("expected a folder")
+        };
+        scope.auth = Auth::Basic {
+            username: "u".into(),
+            password: "p".into(),
+        };
+        let doc = export(&c, None);
+        assert!(
+            doc["components"]["securitySchemes"]["basicAuth"].is_object(),
+            "{doc}"
+        );
+        assert_eq!(
+            doc["paths"]["/pets"]["get"]["security"],
+            json!([{"basicAuth": []}])
+        );
     }
 
     #[test]

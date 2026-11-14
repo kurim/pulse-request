@@ -76,6 +76,26 @@ fn auth(a: &Value) -> Auth {
             value: get("apikey", "value"),
             in_header: get("apikey", "in") != "query",
         },
+        Some("oauth2") => {
+            let grant = match get("oauth2", "grant_type").as_str() {
+                "password_credentials" | "password" => OAuthGrant::Password,
+                "authorization_code" | "authorization_code_with_pkce" => {
+                    OAuthGrant::AuthorizationCode
+                }
+                _ => OAuthGrant::ClientCredentials,
+            };
+            Auth::OAuth2 {
+                grant,
+                token_url: get("oauth2", "accessTokenUrl"),
+                client_id: get("oauth2", "clientId"),
+                client_secret: get("oauth2", "clientSecret"),
+                scope: get("oauth2", "scope"),
+                username: get("oauth2", "username"),
+                password: get("oauth2", "password"),
+                auth_url: get("oauth2", "authUrl"),
+                redirect_uri: get("oauth2", "redirect_uri"),
+            }
+        }
         // `noauth` is explicit; a missing `auth` means "inherit"
         Some("noauth") => Auth::None,
         _ => Auth::Inherit,
@@ -222,6 +242,36 @@ pub fn import(text: &str) -> Result<Imported> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imports_oauth2_auth() {
+        let i = import(
+            r#"{"info":{"name":"O","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+            "auth":{"type":"oauth2","oauth2":[{"key":"grant_type","value":"authorization_code_with_pkce"},
+              {"key":"accessTokenUrl","value":"https://i/token"},{"key":"authUrl","value":"https://i/auth"},
+              {"key":"clientId","value":"cid"},{"key":"scope","value":"read"}]},
+            "item":[]}"#,
+        )
+        .unwrap();
+        match i.collection.scope.auth {
+            Auth::OAuth2 {
+                grant,
+                token_url,
+                auth_url,
+                client_id,
+                scope,
+                ..
+            } => {
+                assert_eq!(grant, OAuthGrant::AuthorizationCode);
+                assert_eq!(
+                    (token_url.as_str(), auth_url.as_str()),
+                    ("https://i/token", "https://i/auth")
+                );
+                assert_eq!((client_id.as_str(), scope.as_str()), ("cid", "read"));
+            }
+            a => panic!("{a:?}"),
+        }
+    }
 
     #[test]
     fn imports_v21() {

@@ -7,6 +7,14 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.10] - 2026-11-13
+
+### Added
+- Postman import now understands OAuth 2.0 authorization (grant type, token and authorization URL, client ID/secret, scope, username/password, redirect URI) instead of treating it as "inherit".
+
+### Fixed
+- OpenAPI export now uses the authorization of the nearest folder for requests that inherit it, not only the collection's.
+
 ## [2026.11.9] - 2026-11-13
 
 ### Added
