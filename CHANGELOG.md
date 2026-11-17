@@ -7,6 +7,17 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.11] - 2026-11-17
+
+### Added
+- Right-click menu on collections and folders now has "New folder", which creates a subfolder directly inside it.
+
+### Changed
+- The selected request sub-tab (e.g. Scripts, including Before request / After response) now stays selected when you switch to another request and back, which makes comparing easier.
+
+### Fixed
+- Closing request tabs with the middle mouse button no longer fails when the tab bar's scrollbar is visible.
+
 ## [2026.11.10] - 2026-11-13
 
 ### Added

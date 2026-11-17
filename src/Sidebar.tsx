@@ -135,6 +135,7 @@ export default function Sidebar() {
             <button class={mi} onClick={go(() => exportBundle(false, path))}>Export: .pulse.json</button>
             <button class={mi} onClick={go(() => exportOpenApi(true, path))}>Export: OpenAPI YAML</button>
             <button class={mi} onClick={go(() => exportOpenApi(false, path))}>Export: OpenAPI JSON</button>
+            <Show when={itemAt(path)?.kind === "folder"}><button class={mi} onClick={go(() => { setOpened([...opened().filter((x) => x !== key(path)), key(path)]); addItem(path, { kind: "folder", name: t("Neuer Ordner", "New folder"), items: [], scope: emptyScope() }); })}>{t("Ordner anlegen", "New folder")}</button></Show>
             <Show when={path.length}><button class={`${mi} flex justify-between`} onClick={go(() => duplicateItem(path))}>{t("Duplizieren", "Duplicate")}<span class="text-mute">Ctrl+D</span></button></Show>
             <button class={`${mi} text-red-400`} onClick={go(() => askDelete(path, itemAt(path)?.name ?? ws.collection.name))}>{t("Löschen", "Delete")}</button>
           </div>
