@@ -10,6 +10,10 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: write
+    env:
+      # Signing key for the in-app updater (GitHub secrets)
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v6
 
@@ -32,6 +36,7 @@ jobs:
           $tag = "${{ github.ref_name }}".TrimStart("v")
           $ver = $tag.Split("-")[0]
           $conf = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ((Get-Content src-tauri/tauri.conf.json -Raw) -match "REPLACE_WITH_PUBLIC_KEY") { throw "Updater-Public-Key fehlt in tauri.conf.json" }
           if ($conf -ne $ver) { throw "Tag $tag passt nicht zu tauri.conf.json ($conf)" }
           $cl = Get-Content CHANGELOG.md -Raw
           $m = [regex]::Match($cl, "(?ms)^## \[$([regex]::Escape($ver))\][^\n]*\n(.*?)(?=^## \[|\z)")
@@ -57,11 +62,11 @@ jobs:
           Set-Content -Path release-notes.md -Value $body -Encoding utf8
 
       - name: Build x64
-        run: npx tauri build --target x86_64-pc-windows-msvc
+        run: npx tauri build --config src-tauri/tauri.updater.json --target x86_64-pc-windows-msvc
 
       # ARM64 braucht clang + libclang (rquickjs/bindgen, ring)
       - name: Build ARM64
-        run: npx tauri build --target aarch64-pc-windows-msvc
+        run: npx tauri build --config src-tauri/tauri.updater.json --target aarch64-pc-windows-msvc
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
 
@@ -70,12 +75,21 @@ jobs:
         run: |
           $t = "${{ github.ref_name }}"
           New-Item -ItemType Directory -Force dist | Out-Null
+          $platforms = [ordered]@{}
           foreach ($p in @(@("x86_64-pc-windows-msvc","x64"), @("aarch64-pc-windows-msvc","arm64"))) {
             $f = Get-ChildItem "target/$($p[0])/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
             if (-not $f) { throw "Kein Installer fuer $($p[0])" }
             Copy-Item $f.FullName "dist/PulseRequest-$t-win-$($p[1])-setup.exe"
+            $sig = (Get-Content "$($f.FullName).sig" -Raw).Trim()
+            $key = if ($p[1] -eq "x64") { "windows-x86_64" } else { "windows-aarch64" }
+            $platforms[$key] = @{ signature = $sig; url = "https://github.com/${{ github.repository }}/releases/download/$t/PulseRequest-$t-win-$($p[1])-setup.exe" }
             Compress-Archive "target/$($p[0])/release/pulse-request.exe" "dist/PulseRequest-$t-win-$($p[1])-portable.zip"
           }
+          # latest.json is what the app's updater reads from the newest release
+          $ver = $t.TrimStart("v")
+          $notes = (Get-Content release-notes.md -Raw)
+          @{ version = $ver; notes = $notes; pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); platforms = $platforms } |
+            ConvertTo-Json -Depth 5 | Set-Content dist/latest.json -Encoding utf8
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -86,3 +100,4 @@ jobs:
           files: |
             dist/*.exe
             dist/*.zip
+            dist/latest.json

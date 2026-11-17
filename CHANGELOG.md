@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.11] - 2026-11-17
+
+### Added
+- Automatic updates: PulseRequest checks GitHub for a newer release shortly after start (a dot appears on the info button) and can install it in place. In the info dialog (next to Settings) you can also check manually and click "Install update and restart".
+
 ## [2026.11.10] - 2026-11-13
 
 ### Added

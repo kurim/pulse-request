@@ -592,6 +592,8 @@ pub fn run() {
     migrate_identifier();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         // Position/size/maximized of the main window only. Not VISIBLE (app_ready shows it after load),
         // not DECORATIONS (custom title bar), never the splash.
         .plugin(
