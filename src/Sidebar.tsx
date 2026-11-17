@@ -6,6 +6,7 @@ import { Ico, IconBtn, P } from "./icons";
 import { t } from "./i18n";
 import { setSettingsOpen } from "./Settings";
 import { setChangelogOpen } from "./Changelog";
+import { updateState } from "./Updater";
 import { emptyScope, METHOD_COLOR, type Item } from "./types";
 
 const [ctx, setCtx] = createSignal<{ x: number; y: number; path: Path } | null>(null);
@@ -146,7 +147,7 @@ export default function Sidebar() {
           <Ico d={P.gear} size={16} />{t("Einstellungen", "Settings")}
         </button>
         <button class="flex items-center justify-center w-10 h-10 hover:text-[#e8e5eb] hover:bg-[#262033]" title={t("Änderungsprotokoll", "Changelog")} onClick={() => setChangelogOpen(true)}>
-          <Ico d={P.info} size={16} />
+          <span class="relative"><Ico d={P.info} size={16} /><Show when={updateState() === "available"}><span class="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-[#B09BB8]" /></Show></span>
         </button>
       </div>
     </aside>

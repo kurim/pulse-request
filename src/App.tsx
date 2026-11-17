@@ -8,6 +8,7 @@ import { clamp, persisted, Splitter } from "./Resize";
 import Confirm from "./Confirm";
 import Settings, { settingsOpen } from "./Settings";
 import VaultPrompt from "./VaultPrompt";
+import { checkForUpdate } from "./Updater";
 import Changelog, { changelogOpen } from "./Changelog";
 import { t } from "./i18n";
 import TabBar from "./TabBar";
@@ -19,6 +20,7 @@ const [reqH, setReqH] = persisted("pulse.requestH", 340);
 
 export default function App() {
   onMount(() => {
+    setTimeout(checkForUpdate, 5000); // silent: a dot on the info button shows an available update
     init();
     createEffect(() => loaded() && invoke("app_ready"));
     setTimeout(() => invoke("app_ready"), 10000); // never leave the splash stuck if loading fails
