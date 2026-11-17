@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.14] - 2026-11-17
+
+### Fixed
+- The Settings dialog is wider, so the credential protection row (label, status and button) fits on one line.
+
 ## [2026.11.13] - 2026-11-17
 
 ### Changed
