@@ -6,6 +6,8 @@ import { addEnv, envName, GLOBALS, setEditEnvName, setEditingEnvs, setEnvName, w
 import { Popup, placeBelow, popupItem } from "./Select";
 import { Ico, P } from "./icons";
 import { t } from "./i18n";
+import { setChangelogOpen } from "./Changelog";
+import { availableVersion, updateState } from "./Updater";
 
 const KEY = "pulse.proxy";
 const saved = () => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } };
@@ -52,6 +54,11 @@ export default function TitleBar() {
   const btn = "w-8 h-[30px] grid place-items-center rounded-[7px] text-mute hover:bg-[#2f2640] hover:text-[#e8e5eb]";
   return (
     <div class="flex items-center gap-1.5 pb-[5px] shrink-0 select-none">
+      <Show when={updateState() === "available"}>
+        <button class="h-[30px] px-2.5 rounded-lg bg-[#796487] hover:bg-[#8a74a0] text-white text-xs font-semibold whitespace-nowrap" title={t("Update verfügbar", "Update available")} onClick={() => setChangelogOpen(true)}>
+          {t("Update", "Update")} {availableVersion()}
+        </button>
+      </Show>
       <button class="flex items-center gap-2 h-[30px] px-2.5 rounded-lg bg-card border border-zinc-800 hover:bg-[#262033]" title={t("Umgebung wählen", "Select environment")}
         onClick={(e) => setEnvMenu(placeBelow(e.currentTarget))}>
         <span class="w-[7px] h-[7px] rounded-full" classList={{ "bg-ok": !!envName(), "bg-zinc-600": !envName() }} />

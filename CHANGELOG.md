@@ -7,6 +7,12 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.13] - 2026-11-17
+
+### Changed
+- When an update is available, a "Update <version>" button now appears in the title bar, left of the environment selector; it opens the info dialog where you can install it.
+- The update controls in the info dialog no longer wrap awkwardly in narrow windows.
+
 ## [2026.11.12] - 2026-11-17
 
 ### Added
