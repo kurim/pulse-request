@@ -276,7 +276,8 @@ fn vault_status(app: State<'_, App>) -> Result<&'static str, String> {
         return Ok("locked");
     }
     let k = keychain_key(&app.dir, false)?;
-    *vault = Some(pulse_core::vault::Vault::unlock_with_key(&app.dir, &k).map_err(|e| e.to_string())?);
+    *vault =
+        Some(pulse_core::vault::Vault::unlock_with_key(&app.dir, &k).map_err(|e| e.to_string())?);
     Ok("unlocked")
 }
 
