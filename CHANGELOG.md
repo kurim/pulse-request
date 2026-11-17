@@ -7,6 +7,12 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.13] - 2026-11-17
+
+### Changed
+- Credentials (tokens, passwords, API keys, secret variables) are now protected automatically: on first start PulseRequest creates a random key and keeps it in the Windows Credential Manager, bound to your Windows account. No password prompt on startup any more; the data stays encrypted and cannot be read on another PC or under another user.
+- Existing workspaces without protection are encrypted automatically on the next start. Workspaces with a master password keep asking for it; in Settings you can switch to the Windows key (no password needed, you are already unlocked) or back to a master password, and the data is re-encrypted.
+
 ## [2026.11.12] - 2026-11-17
 
 ### Added

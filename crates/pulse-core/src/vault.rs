@@ -1,5 +1,6 @@
-//! Password protection for secrets stored in the workspace JSON files.
-//! Argon2id turns the password into a key; secret fields (auth credentials, secret environment
+//! Protection for secrets stored in the workspace JSON files. The key comes from a master
+//! password (Argon2id) or is a random key the app keeps in the OS keychain (`keychain` mode, no
+//! prompt). Secret fields (auth credentials, secret environment
 //! variables) are stored as `enc:v1:<base64>` (ChaCha20-Poly1305). Everything else stays plain
 //! text so the workspace remains readable and git-friendly.
 use crate::{Auth, Collection, Environment, Error, Item, Result, Scope, VarKind};
@@ -17,7 +18,11 @@ pub struct Vault(ChaCha20Poly1305);
 
 #[derive(Serialize, Deserialize)]
 struct VaultFile {
+    #[serde(default)]
     salt: String,
+    /// Key lives in the OS keychain instead of being derived from a password.
+    #[serde(default)]
+    keychain: bool,
     /// Known text encrypted with the key; decrypting it proves the password is right.
     check: String,
 }
@@ -34,19 +39,56 @@ pub fn exists(dir: &Path) -> bool {
     dir.join(FILE).exists()
 }
 
+/// True if the vault's key is kept in the OS keychain (no password needed).
+pub fn is_keychain(dir: &Path) -> bool {
+    std::fs::read(dir.join(FILE))
+        .ok()
+        .and_then(|b| serde_json::from_slice::<VaultFile>(&b).ok())
+        .is_some_and(|f| f.keychain)
+}
+
+/// A fresh random 32-byte key for keychain mode.
+pub fn random_key() -> Result<[u8; 32]> {
+    let mut k = [0u8; 32];
+    getrandom::fill(&mut k).map_err(|e| Error::Vault(e.to_string()))?;
+    Ok(k)
+}
+
 impl Vault {
     /// Creates `vault.json` (new random salt) and returns the unlocked vault.
     pub fn create(dir: &Path, password: &str) -> Result<Vault> {
         let mut salt = [0u8; 16];
         getrandom::fill(&mut salt).map_err(|e| Error::Vault(e.to_string()))?;
         let (_, v) = derive(password, &salt)?;
+        v.write(dir, B64.encode(salt), false)?;
+        Ok(v)
+    }
+
+    /// Creates `vault.json` for a keychain vault that uses the given random key.
+    pub fn create_with_key(dir: &Path, key: &[u8; 32]) -> Result<Vault> {
+        let v = Vault(ChaCha20Poly1305::new(Key::from_slice(key)));
+        v.write(dir, String::new(), true)?;
+        Ok(v)
+    }
+
+    pub fn unlock_with_key(dir: &Path, key: &[u8; 32]) -> Result<Vault> {
+        let f: VaultFile = serde_json::from_slice(&std::fs::read(dir.join(FILE))?)?;
+        let v = Vault(ChaCha20Poly1305::new(Key::from_slice(key)));
+        match v.open(&f.check) {
+            Some(c) if c == CHECK => Ok(v),
+            _ => Err(Error::Vault("wrong key".into())),
+        }
+    }
+
+    fn write(&self, dir: &Path, salt: String, keychain: bool) -> Result<()> {
         let f = VaultFile {
-            salt: B64.encode(salt),
-            check: v.seal(CHECK),
+            salt,
+            keychain,
+            check: self.seal(CHECK),
         };
         std::fs::create_dir_all(dir)?;
         std::fs::write(dir.join(FILE), serde_json::to_string_pretty(&f)? + "\n")?;
-        Ok(v)
+        Ok(())
     }
 
     pub fn unlock(dir: &Path, password: &str) -> Result<Vault> {
@@ -161,6 +203,19 @@ impl Vault {
 mod tests {
     use super::*;
     use crate::{KeyValue, Method, Request};
+
+    #[test]
+    fn keychain_vault_needs_the_right_key() {
+        let d = tempfile::tempdir().unwrap();
+        let k = random_key().unwrap();
+        let v = Vault::create_with_key(d.path(), &k).unwrap();
+        assert!(exists(d.path()) && is_keychain(d.path()));
+        assert!(Vault::unlock_with_key(d.path(), &random_key().unwrap()).is_err());
+        let v2 = Vault::unlock_with_key(d.path(), &k).unwrap();
+        assert_eq!(v2.open(&v.seal("x")).as_deref(), Some("x"));
+        Vault::create(d.path(), "pw").unwrap();
+        assert!(!is_keychain(d.path()));
+    }
 
     #[test]
     fn secrets_are_encrypted_on_disk_and_need_the_right_password() {

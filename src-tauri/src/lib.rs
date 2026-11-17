@@ -234,16 +234,62 @@ fn write_collection(app: &App, c: &Collection) -> Result<(), String> {
     r.map_err(|e| e.to_string())
 }
 
-/// "none" (no password set yet), "locked" or "unlocked".
+/// The vault's random key from the OS keychain (Windows Credential Manager); created if asked.
+fn keychain_key(dir: &std::path::Path, create: bool) -> Result<[u8; 32], String> {
+    let e = keyring::Entry::new("PulseRequest", &format!("vault-key|{}", dir.display()))
+        .map_err(|e| format!("Schlüsselbund: {e}"))?;
+    match e.get_password() {
+        Ok(p) => {
+            use base64::{engine::general_purpose::STANDARD as B64, Engine};
+            B64.decode(p)
+                .ok()
+                .and_then(|b| <[u8; 32]>::try_from(b).ok())
+                .ok_or_else(|| "Schlüsselbund: ungültiger Schlüssel".to_string())
+        }
+        Err(keyring::Error::NoEntry) if create => {
+            use base64::{engine::general_purpose::STANDARD as B64, Engine};
+            let k = pulse_core::vault::random_key().map_err(|e| e.to_string())?;
+            e.set_password(&B64.encode(k))
+                .map_err(|e| format!("Schlüsselbund: {e}"))?;
+            Ok(k)
+        }
+        Err(keyring::Error::NoEntry) => Err(
+            "Der Schlüssel im Windows-Schlüsselspeicher fehlt (anderer Benutzer oder Rechner?). Die verschlüsselten Zugangsdaten sind ohne ihn nicht lesbar."
+                .into(),
+        ),
+        Err(e) => Err(format!("Schlüsselbund: {e}")),
+    }
+}
+
+/// "none" (nothing protected yet), "locked" (master password needed) or "unlocked".
+/// A keychain vault is unlocked here without a prompt.
 #[tauri::command]
-fn vault_status(app: State<'_, App>) -> &'static str {
+fn vault_status(app: State<'_, App>) -> Result<&'static str, String> {
+    let mut vault = app.vault.lock().unwrap();
+    if vault.is_some() {
+        return Ok("unlocked");
+    }
+    if !pulse_core::vault::exists(&app.dir) {
+        return Ok("none");
+    }
+    if !pulse_core::vault::is_keychain(&app.dir) {
+        return Ok("locked");
+    }
+    let k = keychain_key(&app.dir, false)?;
+    *vault = Some(pulse_core::vault::Vault::unlock_with_key(&app.dir, &k).map_err(|e| e.to_string())?);
+    Ok("unlocked")
+}
+
+/// "keychain", "password" or "none".
+#[tauri::command]
+fn vault_mode(app: State<'_, App>) -> &'static str {
     match (
-        app.vault.lock().unwrap().is_some(),
         pulse_core::vault::exists(&app.dir),
+        pulse_core::vault::is_keychain(&app.dir),
     ) {
-        (true, _) => "unlocked",
-        (false, true) => "locked",
-        (false, false) => "none",
+        (false, _) => "none",
+        (true, true) => "keychain",
+        (true, false) => "password",
     }
 }
 
@@ -254,29 +300,60 @@ fn vault_unlock(app: State<'_, App>, password: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Sets the password and re-saves the workspace so existing plaintext credentials get encrypted.
-#[tauri::command]
-fn vault_enable(app: State<'_, App>, password: String) -> Result<(), String> {
-    if password.is_empty() {
-        return Err("empty password".into());
-    }
-    if pulse_core::vault::exists(&app.dir) {
-        return Err("password already set".into());
-    }
-    // Read everything (secrets from the keychain) before the vault exists, then write it back sealed.
-    let old = storage::load_collection(&app.dir).ok().map(|c| {
+/// Replaces the vault (none, keychain or password) and re-saves the workspace with the new
+/// key, so existing credentials are re-encrypted. `make` runs after everything was read.
+fn rekey(
+    app: &App,
+    make: impl FnOnce() -> Result<pulse_core::vault::Vault, String>,
+) -> Result<(), String> {
+    let mut guard = app.vault.lock().unwrap();
+    // Read everything (secrets from the keychain, or decrypted with the current vault) first.
+    let old = storage::load_collection(&app.dir).ok().map(|mut c| {
         let mut e = storage::load_environments(&app.dir).unwrap_or_default();
-        secrets::fill(&app.dir, &mut e, None);
+        if let Some(v) = guard.as_ref() {
+            v.open_collection(&mut c);
+        }
+        secrets::fill(&app.dir, &mut e, guard.as_ref());
         (c, e)
     });
-    let v = pulse_core::vault::Vault::create(&app.dir, &password).map_err(|e| e.to_string())?;
+    let v = make()?;
     if let Some((c, e)) = old {
         storage::save_collection(&app.dir, &v.seal_collection(&c)).map_err(|e| e.to_string())?;
         storage::save_environments(&app.dir, &v.seal_environments(&e))
             .map_err(|e| e.to_string())?;
     }
-    *app.vault.lock().unwrap() = Some(v);
+    *guard = Some(v);
     Ok(())
+}
+
+/// Sets a master password (first time, or switching from the keychain key).
+#[tauri::command]
+fn vault_enable(app: State<'_, App>, password: String) -> Result<(), String> {
+    if password.is_empty() {
+        return Err("empty password".into());
+    }
+    if pulse_core::vault::exists(&app.dir) && !pulse_core::vault::is_keychain(&app.dir) {
+        return Err("password already set".into());
+    }
+    rekey(&app, || {
+        pulse_core::vault::Vault::create(&app.dir, &password).map_err(|e| e.to_string())
+    })
+}
+
+/// Protects the credentials with a random key in the OS keychain: no password prompt.
+/// Used for the first start and when switching away from a master password (must be unlocked).
+#[tauri::command]
+fn vault_use_keychain(app: State<'_, App>) -> Result<(), String> {
+    if pulse_core::vault::is_keychain(&app.dir) {
+        return Ok(());
+    }
+    if pulse_core::vault::exists(&app.dir) && app.vault.lock().unwrap().is_none() {
+        return Err("locked".into());
+    }
+    rekey(&app, || {
+        let k = keychain_key(&app.dir, true)?;
+        pulse_core::vault::Vault::create_with_key(&app.dir, &k).map_err(|e| e.to_string())
+    })
 }
 
 #[tauri::command]
@@ -635,8 +712,10 @@ pub fn run() {
             app_ready,
             load_workspace,
             vault_status,
+            vault_mode,
             vault_unlock,
             vault_enable,
+            vault_use_keychain,
             save_collection,
             save_request,
             save_environments,
