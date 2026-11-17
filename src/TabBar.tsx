@@ -17,7 +17,9 @@ export default function TabBar() {
           return (
             <div class="group flex items-center gap-2 h-9 pl-3 pr-2 max-w-56 shrink-0 cursor-pointer rounded-t-lg"
               classList={{ "bg-zinc-900 text-white font-medium": active(), "text-[#b4abc0] hover:bg-[#262033]": !active() }}
-              onClick={() => openTab(p)} onAuxClick={(e) => e.button === 1 && closeTab(p)}>
+              onClick={() => openTab(p)}
+              onMouseDown={(e) => e.button === 1 && e.preventDefault()} /* no autoscroll, it swallowed the click when the scrollbar was visible */
+              onMouseUp={(e) => { if (e.button === 1) { e.preventDefault(); closeTab(p); } }}>
               {(req() as any)?.method
                 ? <span class={`text-[10px] font-bold tracking-wide ${METHOD_COLOR[(req() as any).method as keyof typeof METHOD_COLOR]}`}>{(req() as any).method}</span>
                 : <Ico d={P.folder} size={13} class="text-mute" />}
