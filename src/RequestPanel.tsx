@@ -25,9 +25,11 @@ const TABS = ["Params", "Auth", "Headers", "Body", "Scripts", "Docs", "Settings"
 type Tab = (typeof TABS)[number];
 const tabLabel = (x: Tab) => ({ Params: t("Parameter", "Params"), Auth: "Auth", Headers: t("Header", "Headers"), Body: "Body", Scripts: t("Skripte", "Scripts"), Docs: t("Doku", "Docs"), Settings: t("Einstellungen", "Settings") })[x];
 
+// module level so the selected sub-tab survives switching between requests (handy for comparing scripts)
+const [tab, setTab] = createSignal<Tab>("Params");
+const [sub, setSub] = createSignal<"pre" | "post">("pre");
+
 export default function RequestPanel() {
-  const [tab, setTab] = createSignal<Tab>("Params");
-  const [sub, setSub] = createSignal<"pre" | "post">("pre");
   const req = () => currentRequest()!;
   const q = () => query(req().params);
   // Keep the exact text being typed (e.g. a trailing "a=") while it still maps to the same params.
