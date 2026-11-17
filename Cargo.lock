@@ -2942,6 +2942,7 @@ dependencies = [
 name = "pulse-request"
 version = "2026.11.13"
 dependencies = [
+ "base64 0.22.1",
  "keyring",
  "pulse-core",
  "pulse-script",

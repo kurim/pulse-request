@@ -19,6 +19,8 @@ export const [loaded, setLoaded] = createSignal(false);
 export const [loadError, setLoadError] = createSignal("");
 /** Password state of the workspace; `vaultPrompt` is set while the password dialog is shown. */
 export const [vault, setVault] = createSignal("unlocked");
+/** "keychain" (default), "password" or "none"; read when Settings opens. */
+export const [vaultMode, setVaultMode] = createSignal("none");
 export const [vaultPrompt, setVaultPrompt] = createSignal("");
 /** `selected` is the active tab; `tabs` are the open request paths. */
 export const [selected, setSelected] = createSignal<Path | null>(null);
@@ -277,8 +279,10 @@ export async function init() {
   try {
     const st = await invoke<string>("vault_status");
     setVault(st);
-    // First start: ask for a password (skippable, can be set later in Settings).
-    if (st === "locked" || (st === "none" && !localStorage.getItem("pulse.noVault"))) return setVaultPrompt(st);
+    if (st === "locked") return setVaultPrompt(st); // master password mode
+    if (st === "none") { // first start: random key in the OS keychain, no prompt
+      try { await invoke("vault_use_keychain"); setVault("unlocked"); } catch { /* keychain unavailable: continue unprotected */ }
+    }
     const w = await invoke<Workspace>("load_workspace");
     if (!w.environments.some((e) => e.name === GLOBALS)) w.environments.push({ name: GLOBALS, variables: [] });
     setWs({ collection: w.collection, environments: w.environments });
