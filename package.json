@@ -1,12 +1,14 @@
 {
   "name": "pulse-request-ui",
   "private": true,
-  "version": "2026.11.16",
+  "version": "2026.11.17",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
+    "build:x64": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1 -Only x64",
+    "build:arm64": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1 -Only arm64",
     "build:all": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-all.ps1"
   },
   "dependencies": {
