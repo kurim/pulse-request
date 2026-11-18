@@ -7,6 +7,19 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.15] - 2026-11-18
+
+### Added
+- Encrypted export: "Export: encrypted with password" in the share menu and the collection context menu writes a `.pulse.json` that keeps tokens, passwords, API keys and secret variables, encrypted with a password you choose. Importing such a file asks for the password.
+
+### Changed
+- Normal `.pulse.json` exports (without password) now also remove credentials stored in the collection (tokens, passwords, API keys, client secrets), not just secret environment variables.
+
+## [2026.11.14] - 2026-11-17
+
+### Fixed
+- The Settings dialog is wider, so the credential protection row (label, status and button) fits on one line.
+
 ## [2026.11.13] - 2026-11-17
 
 ### Changed

@@ -16,6 +16,14 @@ const CHECK: &str = "pulse-vault";
 
 pub struct Vault(ChaCha20Poly1305);
 
+/// Salt and check value of a password-derived key; stored next to data encrypted with it
+/// (in `vault.json` and in password-protected exports).
+#[derive(Serialize, Deserialize)]
+pub struct Crypt {
+    salt: String,
+    check: String,
+}
+
 #[derive(Serialize, Deserialize)]
 struct VaultFile {
     #[serde(default)]
@@ -93,12 +101,34 @@ impl Vault {
 
     pub fn unlock(dir: &Path, password: &str) -> Result<Vault> {
         let f: VaultFile = serde_json::from_slice(&std::fs::read(dir.join(FILE))?)?;
+        Vault::from_crypt(
+            password,
+            &Crypt {
+                salt: f.salt,
+                check: f.check,
+            },
+        )
+    }
+
+    /// A vault for a one-off password (export); the returned `Crypt` is needed to open it again.
+    pub fn with_password(password: &str) -> Result<(Vault, Crypt)> {
+        let mut salt = [0u8; 16];
+        getrandom::fill(&mut salt).map_err(|e| Error::Vault(e.to_string()))?;
+        let (_, v) = derive(password, &salt)?;
+        let c = Crypt {
+            salt: B64.encode(salt),
+            check: v.seal(CHECK),
+        };
+        Ok((v, c))
+    }
+
+    pub fn from_crypt(password: &str, c: &Crypt) -> Result<Vault> {
         let salt = B64
-            .decode(&f.salt)
+            .decode(&c.salt)
             .map_err(|e| Error::Vault(e.to_string()))?;
         let (_, v) = derive(password, &salt)?;
-        match v.open(&f.check) {
-            Some(c) if c == CHECK => Ok(v),
+        match v.open(&c.check) {
+            Some(x) if x == CHECK => Ok(v),
             _ => Err(Error::Vault("wrong password".into())),
         }
     }
@@ -176,6 +206,14 @@ impl Vault {
         self.collection(c, |v, s| v.open(s).unwrap_or_default());
     }
 
+    /// Copy with all credentials emptied, for exports without a password.
+    pub fn strip_collection(c: &Collection) -> Collection {
+        let mut c = c.clone();
+        let v = Vault(ChaCha20Poly1305::new(Key::from_slice(&[0; 32])));
+        v.collection(&mut c, |_, _| String::new());
+        c
+    }
+
     pub fn seal_environments(&self, envs: &[Environment]) -> Vec<Environment> {
         let mut envs = envs.to_vec();
         for v in envs
@@ -215,6 +253,28 @@ mod tests {
         assert_eq!(v2.open(&v.seal("x")).as_deref(), Some("x"));
         Vault::create(d.path(), "pw").unwrap();
         assert!(!is_keychain(d.path()));
+    }
+
+    #[test]
+    fn export_password_roundtrip_and_strip() {
+        let (v, c) = Vault::with_password("pw").unwrap();
+        assert!(Vault::from_crypt("nope", &c).is_err());
+        let v2 = Vault::from_crypt("pw", &c).unwrap();
+        assert_eq!(v2.open(&v.seal("x")).as_deref(), Some("x"));
+
+        let mut r = Request::new("a", Method::Get, "http://x");
+        r.auth = Auth::Bearer {
+            token: "TOKEN".into(),
+        };
+        let col = Collection {
+            name: "c".into(),
+            scope: Scope::default(),
+            items: vec![Item::Request(r)],
+        };
+        let Item::Request(sr) = &Vault::strip_collection(&col).items[0] else {
+            panic!()
+        };
+        assert_eq!(sr.auth, Auth::Bearer { token: "".into() });
     }
 
     #[test]

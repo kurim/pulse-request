@@ -13,7 +13,7 @@ export default function Settings() {
   const row = "flex items-center justify-between gap-6 py-3 border-b border-line last:border-b-0";
   return (
     <div class="fixed inset-0 bg-[#0a070f]/60 flex items-start justify-center pt-[12vh] px-4 z-10" onClick={() => setSettingsOpen(false)}>
-      <div class="bg-side border border-edge rounded-2xl w-[520px] max-w-full flex flex-col p-5 shadow-[0_28px_80px_rgba(5,3,10,0.6)]" onClick={(e) => e.stopPropagation()}>
+      <div class="bg-side border border-edge rounded-2xl w-[720px] max-w-full flex flex-col p-5 shadow-[0_28px_80px_rgba(5,3,10,0.6)]" onClick={(e) => e.stopPropagation()}>
         <h2 class="text-base font-semibold mb-2">{t("Einstellungen", "Settings")}</h2>
         <div class={row}>
           <span>{t("Sprache", "Language")}</span>
@@ -24,8 +24,8 @@ export default function Settings() {
           <input type="checkbox" class="!p-0 !w-[15px] !h-[15px] accent-emerald-500" checked={restoreTabs()} onChange={(e) => setRestoreTabs(e.currentTarget.checked)} />
         </label>
         <div class={row}>
-          <span>{t("Schutz der Zugangsdaten (Tokens, Secrets)", "Protection of credentials (tokens, secrets)")}</span>
-          <span class="flex items-center gap-3">
+          <span class="whitespace-nowrap">{t("Schutz der Zugangsdaten (Tokens, Secrets)", "Protection of credentials (tokens, secrets)")}</span>
+          <span class="flex items-center gap-3 whitespace-nowrap">
             <span class="text-xs opacity-70">{vaultMode() === "password" ? t("Master-Passwort", "Master password") : vaultMode() === "keychain" ? t("Windows-Schlüssel", "Windows key") : t("aus", "off")}</span>
             <Show when={vaultMode() === "password"} fallback={
               <button class="px-3 h-[30px] bg-field border border-edge rounded-lg hover:bg-[#262033]" onClick={() => { setSettingsOpen(false); setVaultPrompt("none"); }}>{t("Master-Passwort festlegen", "Set master password")}</button>

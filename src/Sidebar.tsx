@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { askConfirm, addItem, duplicateItem, dragging, dropTarget, editTree, exportBundle, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, ws, type DropPos, type Path } from "./store";
+import { askConfirm, addItem, duplicateItem, dragging, dropTarget, editTree, exportBundle, exportEncrypted, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, ws, type DropPos, type Path } from "./store";
 import { clamp, persisted, Splitter } from "./Resize";
 import logo from "./assets/logo.png";
 import { Ico, IconBtn, P } from "./icons";
@@ -89,8 +89,9 @@ function ShareMenu() {
       <Show when={open()}>
         <div class="absolute left-2 right-2 top-[104px] z-10 bg-pop border border-edge rounded-xl shadow-2xl p-1.5 text-xs">
           <button class={item} onClick={run(importFile)}>{t("Importieren (OpenAPI, Postman, .pulse.json)", "Import (OpenAPI, Postman, .pulse.json)")}</button>
-          <button class={item} onClick={run(() => exportBundle(false))}>{t("Export: nur Collection (.pulse.json)", "Export: collection only (.pulse.json)")}</button>
-          <button class={item} onClick={run(() => exportBundle(true))}>{t("Export: Collection + Environments (.pulse.json)", "Export: collection + environments (.pulse.json)")}</button>
+          <button class={item} onClick={run(() => exportBundle(false))}>{t("Export: nur Collection (.pulse.json, ohne Zugangsdaten)", "Export: collection only (.pulse.json, no credentials)")}</button>
+          <button class={item} onClick={run(() => exportBundle(true))}>{t("Export: Collection + Environments (.pulse.json, ohne Zugangsdaten)", "Export: collection + environments (.pulse.json, no credentials)")}</button>
+          <button class={item} onClick={run(() => exportEncrypted(true))}>{t("Export: verschlüsselt mit Passwort (inkl. Zugangsdaten)", "Export: encrypted with password (incl. credentials)")}</button>
           <button class={item} onClick={run(() => exportOpenApi(true))}>Export: OpenAPI YAML</button>
           <button class={item} onClick={run(() => exportOpenApi(false))}>Export: OpenAPI JSON</button>
         </div>
@@ -133,7 +134,8 @@ export default function Sidebar() {
         return (<>
           <div class="fixed inset-0 z-20" onClick={() => setCtx(null)} onContextMenu={(e) => { e.preventDefault(); setCtx(null); }} />
           <div class="fixed z-30 bg-pop border border-edge rounded-xl shadow-2xl p-1.5 text-xs min-w-48" style={{ left: `${c().x}px`, top: `${c().y}px` }}>
-            <button class={mi} onClick={go(() => exportBundle(false, path))}>Export: .pulse.json</button>
+            <button class={mi} onClick={go(() => exportBundle(false, path))}>{t("Export: .pulse.json (ohne Zugangsdaten)", "Export: .pulse.json (no credentials)")}</button>
+            <button class={mi} onClick={go(() => exportEncrypted(false, path))}>{t("Export: .pulse.json (verschlüsselt)", "Export: .pulse.json (encrypted)")}</button>
             <button class={mi} onClick={go(() => exportOpenApi(true, path))}>Export: OpenAPI YAML</button>
             <button class={mi} onClick={go(() => exportOpenApi(false, path))}>Export: OpenAPI JSON</button>
             <Show when={itemAt(path)?.kind === "folder"}><button class={mi} onClick={go(() => { setOpened([...opened().filter((x) => x !== key(path)), key(path)]); addItem(path, { kind: "folder", name: t("Neuer Ordner", "New folder"), items: [], scope: emptyScope() }); })}>{t("Ordner anlegen", "New folder")}</button></Show>
