@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.16] - 2026-11-18
+
+### Changed
+- The selected request tab and script sub-tab (e.g. Scripts › After response) are now remembered per request instead of being shared by all requests.
+
 ## [2026.11.15] - 2026-11-18
 
 ### Added

@@ -25,9 +25,13 @@ const TABS = ["Params", "Auth", "Headers", "Body", "Scripts", "Docs", "Settings"
 type Tab = (typeof TABS)[number];
 const tabLabel = (x: Tab) => ({ Params: t("Parameter", "Params"), Auth: "Auth", Headers: t("Header", "Headers"), Body: "Body", Scripts: t("Skripte", "Scripts"), Docs: t("Doku", "Docs"), Settings: t("Einstellungen", "Settings") })[x];
 
-// module level so the selected sub-tab survives switching between requests (handy for comparing scripts)
-const [tab, setTab] = createSignal<Tab>("Params");
-const [sub, setSub] = createSignal<"pre" | "post">("pre");
+// Selected tab / script sub-tab are remembered per request (keyed by tree path; shortcut: not persisted, moving items can shift them)
+const [views, setViews] = createSignal<Record<string, { tab?: Tab; sub?: "pre" | "post" }>>({});
+const cur = () => (selected() ? key(selected()!) : "");
+const tab = () => views()[cur()]?.tab ?? "Params";
+const sub = () => views()[cur()]?.sub ?? "pre";
+const setTab = (v: Tab) => setViews((m) => ({ ...m, [cur()]: { ...m[cur()], tab: v } }));
+const setSub = (v: "pre" | "post") => setViews((m) => ({ ...m, [cur()]: { ...m[cur()], sub: v } }));
 
 export default function RequestPanel() {
   const req = () => currentRequest()!;
