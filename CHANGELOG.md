@@ -7,6 +7,14 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.17] - 2026-11-18
+
+### Added
+- `npm run build:x64` and `npm run build:arm64` build a single architecture.
+
+### Changed
+- Build output: the installer and the portable exe are now placed directly in `target\release-x64` / `target\release-aarch64`. The portable exe is versioned, e.g. `PulseRequest_2026.11.17_x64.exe`.
+
 ## [2026.11.16] - 2026-11-18
 
 ### Changed
