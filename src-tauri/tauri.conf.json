@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "PulseRequest",
-  "version": "2026.11.14",
+  "version": "2026.11.15",
   "identifier": "de.kurim.pulserequest",
   "build": {
     "beforeDevCommand": "npm run dev",

@@ -6,6 +6,7 @@ import Sidebar from "./Sidebar";
 import TitleBar, { applyProxy } from "./TitleBar";
 import { clamp, persisted, Splitter } from "./Resize";
 import Confirm from "./Confirm";
+import PasswordPrompt from "./PasswordPrompt";
 import Settings, { settingsOpen } from "./Settings";
 import VaultPrompt from "./VaultPrompt";
 import { checkForUpdate } from "./Updater";
@@ -68,5 +69,6 @@ export default function App() {
     <VaultPrompt />
     <Show when={changelogOpen()}><Changelog /></Show>
     <Confirm />
+    <PasswordPrompt />
   </div>);
 }

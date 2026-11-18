@@ -31,6 +31,9 @@ const [savedTabs, saveTabs] = persisted<{ tabs: Path[]; selected: Path | null }>
 export const [envName, setEnvNameRaw] = createSignal(localStorage.getItem("pulse.env") ?? "");
 /** In-app confirmation (native confirm() is unreliable in the Tauri webview). */
 export const [confirmReq, setConfirmReq] = createSignal<{ msg: string; ok: () => void } | null>(null);
+/** Password dialog for encrypted exports/imports; `ok` may throw to show the error and keep the dialog open. */
+export const [passReq, setPassReq] = createSignal<{ msg: string; repeat: boolean; ok: (pw: string) => Promise<void> } | null>(null);
+export const askPassword = (msg: string, repeat: boolean, ok: (pw: string) => Promise<void>) => setPassReq({ msg, repeat, ok });
 export const askConfirm = (msg: string, ok: () => void) => setConfirmReq({ msg, ok });
 /** Environment the editor should open on (set by the sidebar context menu). */
 export const [editEnvName, setEditEnvName] = createSignal("");
@@ -506,7 +509,12 @@ export async function importText(text: string) {
   try {
     let bundle: any;
     try { bundle = JSON.parse(text); } catch { /* YAML */ }
-    if (bundle?.[BUNDLE]) merge(bundle.collection, bundle.environments ?? []);
+    if (bundle?.[BUNDLE] && bundle.crypt) {
+      askPassword(t("Passwort des verschlüsselten Exports", "Password of the encrypted export"), false, async (password) => {
+        const r = await invoke<{ collection: Collection; environments: Environment[] }>("bundle_import", { bundle, password });
+        merge(r.collection, r.environments);
+      });
+    } else if (bundle?.[BUNDLE]) merge(bundle.collection, bundle.environments ?? []);
     else {
       const r = await invoke<{ collection: Collection; environment: Environment | null }>("import_spec", { text });
       merge(r.collection, r.environment ? [r.environment] : []);
@@ -540,12 +548,19 @@ export function exportEnv(name: string) {
   if (e) return download(`${fileName(name)}.environment.json`, JSON.stringify(stripSecrets(clone(e)), null, 2) + "\n");
 }
 
-export function exportBundle(withEnvs: boolean, path: Path | null = null) {
+/** Without a password credentials are removed from the file; with one they stay, encrypted. */
+export async function exportBundle(withEnvs: boolean, path: Path | null = null, password?: string) {
   const c = scoped(path);
-  return download(`${fileName(c.name || "collection")}.pulse.json`, JSON.stringify({
-    [BUNDLE]: 1, collection: c, environments: withEnvs ? clone(ws.environments).map(stripSecrets) : [],
-  }, null, 2) + "\n");
+  try {
+    const b = await invoke("bundle_export", { collection: c, environments: withEnvs ? clone(ws.environments) : [], password: password ?? null });
+    await download(`${fileName(c.name || "collection")}.pulse.json`, JSON.stringify(b, null, 2) + "\n");
+  } catch (e) {
+    setLoadError(`${t("Export fehlgeschlagen", "Export failed")}: ${e}`);
+  }
 }
+
+export const exportEncrypted = (withEnvs: boolean, path: Path | null = null) =>
+  askPassword(t("Passwort für den verschlüsselten Export", "Password for the encrypted export"), true, async (pw) => { await exportBundle(withEnvs, path, pw); });
 
 export async function exportOpenApi(yaml: boolean, path: Path | null = null) {
   const base = activeEnv()?.variables.find((v) => v.key === "baseUrl" && v.enabled)?.value;
