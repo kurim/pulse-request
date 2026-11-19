@@ -6,7 +6,7 @@ import KvTable from "./KvTable";
 import Select from "./Select";
 import { Ico, P } from "./icons";
 import { t } from "./i18n";
-import { authorize, cancel, currentRequest, key, knownVars, selected, send, sending, updateRequest } from "./store";
+import { authorize, cancel, currentRequest, itemAt, key, knownVars, renameItem, selected, send, sending, updateRequest } from "./store";
 import { METHOD_COLOR, METHODS, type Auth, type KeyValue, type Body, type Method, type RawKind } from "./types";
 
 /** The URL field shows `base?enabled=params`; typing in it rewrites the enabled rows (disabled rows stay). */
@@ -57,7 +57,12 @@ export default function RequestPanel() {
 
   return (
     <div class="flex flex-col h-full min-h-0">
-      <div class="px-5 pt-4 pb-3">
+      <div class="px-5 pt-3 pb-3">
+       <input class="block w-full mb-2 bg-transparent border border-transparent hover:border-edge focus:border-emerald-500 rounded-md px-1.5 py-0.5 text-base font-semibold text-[#e8e5eb] outline-none"
+         title={t("Titel (benennt den Request um)", "Title (renames the request)")} value={itemAt(selected()!)?.name ?? ""}
+         onInput={(e) => e.currentTarget.value.trim() && renameItem(selected()!, e.currentTarget.value)}
+         onBlur={(e) => { e.currentTarget.value = itemAt(selected()!)?.name ?? ""; }}
+         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
        <div class="relative flex items-stretch h-12 bg-field border border-edge rounded-xl focus-within:border-emerald-500">
         <div class="relative">
           <button class={`flex items-center gap-2 h-full pl-4 pr-3 rounded-l-[11px] font-bold ${METHOD_COLOR[req().method]}`} aria-label={t("Methode wählen", "Select method")} onClick={() => setMenu(!menu())}>

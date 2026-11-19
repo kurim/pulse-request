@@ -7,6 +7,13 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.18] - 2026-11-19
+
+### Added
+- Select several requests/folders in the sidebar with Ctrl+click and drag them to a new place together (order is kept).
+- Ctrl+F in the response opens a search in the body (next/previous match, case, regex). Also available in the script and body editors.
+- The request title is shown above the address bar and can be edited there (renames the request).
+
 ## [2026.11.17] - 2026-11-18
 
 ### Added

@@ -1,5 +1,5 @@
 import { createSignal, For, Show } from "solid-js";
-import { askConfirm, addItem, duplicateItem, dragging, dropTarget, editTree, exportBundle, exportEncrypted, exportOpenApi, importFile, itemAt, key, moveItem, newRequest, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, ws, type DropPos, type Path } from "./store";
+import { askConfirm, addItem, duplicateItem, dragging, dropTarget, editTree, exportBundle, exportEncrypted, exportOpenApi, importFile, itemAt, key, moveItem, moveItems, multi, newRequest, setMulti, openTab, removeItem, renameItem, selected, setDragging, setDropTarget, ws, type DropPos, type Path } from "./store";
 import { clamp, persisted, Splitter } from "./Resize";
 import logo from "./assets/logo.png";
 import { Ico, IconBtn, P } from "./icons";
@@ -17,6 +17,10 @@ const [sideW, setSideW] = persisted("pulse.sidebarW", 256);
 
 const eq = (a: Path | null, b: Path) => !!a && key(a) === key(b);
 
+const inMulti = (p: Path) => multi().some((m) => eq(m, p));
+/** Moves the whole Ctrl+click selection if the dragged item is part of it, else just the dragged item. */
+const drop = (from: Path, target: Path | null, pos: DropPos) => (inMulti(from) && multi().length > 1 ? moveItems(multi(), target, pos) : (setMulti([]), moveItem(from, target, pos)));
+
 /** HTML5 drag & drop for a tree row: top/bottom quarter = before/after, middle of a folder = into. */
 function dnd(path: Path, folder: boolean) {
   const pos = (e: DragEvent): DropPos => {
@@ -26,13 +30,13 @@ function dnd(path: Path, folder: boolean) {
   };
   return {
     draggable: true,
-    onDragStart: (e: DragEvent) => { e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", key(path)); setDragging(path); },
+    onDragStart: (e: DragEvent) => { if (!multi().some((m) => eq(m, path))) setMulti([]); e.dataTransfer!.effectAllowed = "move"; e.dataTransfer!.setData("text/plain", key(path)); setDragging(path); },
     onDragEnd: () => { setDragging(null); setDropTarget(null); },
     onDragOver: (e: DragEvent) => { if (!dragging()) return; e.preventDefault(); e.stopPropagation(); setDropTarget({ path, pos: pos(e) }); },
     onDrop: (e: DragEvent) => {
       e.preventDefault(); e.stopPropagation();
       const from = dragging();
-      if (from) moveItem(from, path, pos(e));
+      if (from) drop(from, path, pos(e));
       setDragging(null); setDropTarget(null);
     },
   };
@@ -48,7 +52,13 @@ function Node(p: { item: Item; path: Path; depth: number }) {
     const t = dropTarget();
     return t && eq(t.path, p.path) ? t.pos : null;
   };
-  const dropCls = () => ({ "border-t-2 border-t-blue-500": mark() === "before", "border-b-2 border-b-blue-500": mark() === "after", "bg-blue-900/40": mark() === "into", "opacity-40": !!dragging() && eq(dragging(), p.path) });
+  const dropCls = () => ({ "border-t-2 border-t-blue-500": mark() === "before", "border-b-2 border-b-blue-500": mark() === "after", "bg-blue-900/40": mark() === "into", "opacity-40": !!dragging() && eq(dragging(), p.path), "bg-[#352b42]! text-white": inMulti(p.path) });
+  const pick = (e: MouseEvent, go: () => void) => {
+    if (e.ctrlKey || e.metaKey) {
+      const cur = multi().length ? multi() : selected() ? [selected()!] : [];
+      setMulti(cur.some((m) => eq(m, p.path)) ? cur.filter((m) => !eq(m, p.path)) : [...cur, p.path]);
+    } else { setMulti([]); go(); }
+  };
   const pad = { "padding-left": `${p.depth * 16 + 10}px` };
   const name = () => (
     <Show when={renaming()} fallback={<span class="truncate flex-1" onDblClick={() => setRenaming(true)}>{p.item.name}</span>}>
@@ -60,13 +70,13 @@ function Node(p: { item: Item; path: Path; depth: number }) {
   const btn = "opacity-0 group-hover:opacity-100 text-mute hover:text-white px-1";
   return (
     <Show when={p.item.kind === "folder" ? (p.item as Extract<Item, { kind: "folder" }>) : undefined} fallback={
-      <div class={row} classList={{ "bg-zinc-800! text-white font-medium": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, false)} onClick={() => openTab(p.path)} onContextMenu={onCtx(p.path)}>
+      <div class={row} classList={{ "bg-zinc-800! text-white font-medium": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, false)} onClick={(e) => pick(e, () => openTab(p.path))} onContextMenu={onCtx(p.path)}>
         <span class={`w-9 shrink-0 text-[10px] font-bold tracking-wide ${METHOD_COLOR[(p.item as any).method as keyof typeof METHOD_COLOR]}`}>{(p.item as any).method}</span>
         {name()}
         <button class={btn} title={t("Löschen", "Delete")} onClick={(e) => { e.stopPropagation(); askDelete(p.path, p.item.name); }}><Ico d={P.x} size={13} sw={2} /></button>
       </div>}>
       {(f) => (<>
-        <div class={row} classList={{ "bg-zinc-800! text-white font-medium": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, true)} onContextMenu={onCtx(p.path)} onClick={() => { setOpen(true); openTab(p.path); }}>
+        <div class={row} classList={{ "bg-zinc-800! text-white font-medium": eq(selected(), p.path), ...dropCls() }} style={pad} {...dnd(p.path, true)} onContextMenu={onCtx(p.path)} onClick={(e) => pick(e, () => { setOpen(true); openTab(p.path); })}>
           <span class="text-mute hover:text-white" onClick={(e) => { e.stopPropagation(); setOpen(!open()); }}><Ico d={open() ? P.down : P.right} size={14} sw={2} /></span>{name()}
           <button class={btn} title={t("Request hinzufügen", "Add request")} onClick={(e) => { e.stopPropagation(); setOpen(true); addItem(p.path, newRequest()); }}><Ico d={P.plus} size={13} sw={2} /></button>
           <button class={btn} title={t("Löschen", "Delete")} onClick={(e) => { e.stopPropagation(); askDelete(p.path, p.item.name); }}><Ico d={P.x} size={13} sw={2} /></button>
@@ -121,7 +131,7 @@ export default function Sidebar() {
         </span>
       </div>
       <div class="flex-1 overflow-auto px-2 py-1" onDragOver={(e) => dragging() && e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); const f = dragging(); if (f) moveItem(f, null, "into"); setDragging(null); setDropTarget(null); }}>
+        onDrop={(e) => { e.preventDefault(); const f = dragging(); if (f) drop(f, null, "into"); setDragging(null); setDropTarget(null); }}>
         <Show when={!ws.collection.items.length}>
           <p class="px-3 py-6 text-xs text-mute text-center">{t("Noch leer. Lege mit + einen Request oder Ordner an oder importiere eine Collection (Teilen-Menü).", "Nothing here yet. Create a request or folder with +, or import a collection (share menu).")}</p>
         </Show>
