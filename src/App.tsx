@@ -3,7 +3,7 @@ import EnvEditor from "./EnvEditor";
 import RequestPanel from "./RequestPanel";
 import ResponsePanel from "./ResponsePanel";
 import Sidebar from "./Sidebar";
-import TitleBar, { applyProxy } from "./TitleBar";
+import TitleBar from "./TitleBar";
 import { clamp, persisted, Splitter } from "./Resize";
 import Confirm from "./Confirm";
 import PasswordPrompt from "./PasswordPrompt";
@@ -15,7 +15,7 @@ import { t } from "./i18n";
 import TabBar from "./TabBar";
 import ScopePanel from "./ScopePanel";
 import { invoke } from "@tauri-apps/api/core";
-import { closeTab, duplicateItem, importText, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
+import { applyProxy, closeTab, duplicateItem, importText, currentNode, currentRequest, editingEnvs, init, loaded, loadError, selected, send, workspacePath } from "./store";
 
 const [reqH, setReqH] = persisted("pulse.requestH", 340);
 
