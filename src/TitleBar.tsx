@@ -1,18 +1,12 @@
 import { createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PhysicalSize } from "@tauri-apps/api/dpi";
-import { invoke } from "@tauri-apps/api/core";
-import { addEnv, envName, GLOBALS, setEditEnvName, setEditingEnvs, setEnvName, ws } from "./store";
+import { addEnv, envName, GLOBALS, proxyActive, proxyOn, proxyUrl, setEditEnvName, setEditingEnvs, setEnvName, setProxy, ws } from "./store";
 import { Popup, placeBelow, popupItem } from "./Select";
 import { Ico, P } from "./icons";
 import { t } from "./i18n";
 import { setChangelogOpen } from "./Changelog";
 import { availableVersion, updateState } from "./Updater";
-
-const KEY = "pulse.proxy";
-const saved = () => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } };
-/** Applies the stored proxy to the backend client; call once at startup. */
-export const applyProxy = () => saved() && invoke("set_proxy", { url: saved() }).catch(() => {});
 
 // Custom title bar (window has decorations: false). Dragging and double-click-to-maximize
 // come from data-tauri-drag-region; resize borders, shadow and Windows snap stay native.
@@ -43,14 +37,8 @@ export default function TitleBar() {
     const un = await win.onResized(sync);
     onCleanup(un);
   });
-  const [open, setOpen] = createSignal(false);
   const [envMenu, setEnvMenu] = createSignal<ReturnType<typeof placeBelow> | null>(null);
   const pick = (f: () => void) => () => { setEnvMenu(null); f(); };
-  const [err, setErr] = createSignal("");
-  const setProxy = async (url: string) => {
-    try { await invoke("set_proxy", { url }); localStorage.setItem(KEY, url); setErr(""); setOpen(false); }
-    catch (e) { setErr(String(e)); }
-  };
   const btn = "w-8 h-[30px] grid place-items-center rounded-[7px] text-mute hover:bg-[#2f2640] hover:text-[#e8e5eb]";
   return (
     <div class="flex items-center gap-1.5 pb-[5px] shrink-0 select-none">
@@ -75,16 +63,11 @@ export default function TitleBar() {
           <button class={popupItem} onClick={pick(() => { const n = addEnv(); setEnvName(n); setEditEnvName(n); setEditingEnvs(true); })}><span>{t("Hinzufügen …", "Add …")}</span><Ico d={P.plus} size={14} sw={2} class="text-mute" /></button>
           <button class={popupItem} onClick={pick(() => { setEditEnvName(""); setEditingEnvs(true); })}><span>{t("Bearbeiten …", "Edit …")}</span><Ico d={P.gear} size={14} class="text-mute" /></button>
         </Popup>)}</Show>
-      <div class="relative">
-        <button class="h-[30px] px-2.5 rounded-lg text-zinc-400 hover:bg-[#262033]" title={t("Proxy-Einstellung", "Proxy setting")}
-          classList={{ "text-emerald-400!": !!saved() }} onClick={() => setOpen(!open())}>Proxy</button>
-        {open() && <div class="absolute right-0 top-9 z-50 w-80 bg-pop border border-edge rounded-xl p-3 space-y-2 text-xs shadow-2xl">
-          <input class="w-full" placeholder={t("http://proxy:8080 (leer = Systemeinstellung)", "http://proxy:8080 (empty = system setting)")} value={saved()}
-            onKeyDown={(e) => e.key === "Enter" && setProxy(e.currentTarget.value)} onChange={(e) => setProxy(e.currentTarget.value)} />
-          <p class="text-mute">{t("Enter übernimmt. Gilt für alle Requests; leert den Cookie-Jar.", "Enter applies. Affects all requests; clears the cookie jar.")}</p>
-          {err() && <p class="text-red-400">{err()}</p>}
-        </div>}
-      </div>
+      <button class="flex items-center gap-2 h-[30px] px-2.5 rounded-lg text-xs hover:bg-[#262033]" title={proxyUrl() ? t("Proxy ein-/ausschalten (URL in den Einstellungen)", "Toggle proxy (URL in Settings)") : t("Kein Proxy eingetragen (Einstellungen)", "No proxy set (Settings)")}
+        disabled={!proxyUrl()} onClick={() => setProxy(proxyUrl(), !proxyOn()).catch(() => {})}>
+        <span class="w-[7px] h-[7px] rounded-full" classList={{ "bg-ok": proxyActive(), "bg-zinc-600": !proxyActive() }} />
+        <span classList={{ "text-zinc-400": !proxyActive() }}>{proxyActive() ? t("Proxy an", "Proxy on") : t("Proxy aus", "Proxy off")}</span>
+      </button>
       <button class={btn} title={t("Minimieren", "Minimize")} onClick={() => win.minimize()}>
         <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" /></svg>
       </button>

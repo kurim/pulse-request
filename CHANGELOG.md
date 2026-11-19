@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.19] - 2026-11-19
+
+### Changed
+- Proxy settings moved from the top bar into Settings (proxy URL plus an on/off checkbox). The top bar now only shows "Proxy on / Proxy off"; clicking it toggles the proxy (the URL is kept).
+
 ## [2026.11.18] - 2026-11-19
 
 ### Added

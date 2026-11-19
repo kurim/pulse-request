@@ -27,6 +27,19 @@ export const [selected, setSelected] = createSignal<Path | null>(null);
 export const [tabs, setTabs] = createSignal<Path[]>([]);
 /** Setting: reopen the tabs of the last session on startup (the tab list itself is always saved). */
 export const [restoreTabs, setRestoreTabs] = persisted("pulse.restoreTabs", true);
+
+// Proxy: the URL is stored raw under "pulse.proxy" (kept from older versions); "on" decides whether it is used (off = system setting).
+const readUrl = () => { try { return localStorage.getItem("pulse.proxy") ?? ""; } catch { return ""; } };
+export const [proxyUrl, setProxyUrlRaw] = createSignal(readUrl());
+export const [proxyOn, setProxyOnRaw] = persisted("pulse.proxyOn", true);
+export const proxyActive = () => proxyOn() && !!proxyUrl();
+/** Applies the effective proxy to the backend client; throws on an invalid URL and then leaves the stored state unchanged. */
+export async function setProxy(url: string, on: boolean) {
+  await invoke("set_proxy", { url: on ? url : "" });
+  try { localStorage.setItem("pulse.proxy", url); } catch { /* ignore */ }
+  setProxyUrlRaw(url); setProxyOnRaw(on);
+}
+export const applyProxy = () => proxyActive() && invoke("set_proxy", { url: proxyUrl() }).catch(() => {});
 const [savedTabs, saveTabs] = persisted<{ tabs: Path[]; selected: Path | null }>("pulse.tabs", { tabs: [], selected: null });
 export const [envName, setEnvNameRaw] = createSignal(localStorage.getItem("pulse.env") ?? "");
 /** In-app confirmation (native confirm() is unreliable in the Tauri webview). */

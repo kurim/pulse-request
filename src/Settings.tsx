@@ -2,7 +2,7 @@ import { createSignal, onMount, Show } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
 import Select from "./Select";
 import { lang, setLang, t, type Lang } from "./i18n";
-import { restoreTabs, setRestoreTabs, setVaultPrompt, setLoadError, vaultMode, setVaultMode } from "./store";
+import { restoreTabs, setRestoreTabs, setVaultPrompt, setLoadError, vaultMode, setVaultMode, proxyOn, proxyUrl, setProxy } from "./store";
 
 export const [settingsOpen, setSettingsOpen] = createSignal(false);
 
@@ -10,6 +10,8 @@ export default function Settings() {
   const refresh = () => invoke<string>("vault_mode").then(setVaultMode);
   onMount(refresh);
   const useKey = () => invoke("vault_use_keychain").then(refresh).catch((e) => setLoadError(String(e)));
+  const [proxyErr, setProxyErr] = createSignal("");
+  const saveProxy = (url: string, on: boolean) => setProxy(url.trim(), on).then(() => setProxyErr(""), (e) => setProxyErr(String(e)));
   const row = "flex items-center justify-between gap-6 py-3 border-b border-line last:border-b-0";
   return (
     <div class="fixed inset-0 bg-[#0a070f]/60 flex items-start justify-center pt-[12vh] px-4 z-10" onClick={() => setSettingsOpen(false)}>
@@ -23,6 +25,17 @@ export default function Settings() {
           <span>{t("Geöffnete Tabs beim Start wiederherstellen", "Restore open tabs on startup")}</span>
           <input type="checkbox" class="!p-0 !w-[15px] !h-[15px] accent-emerald-500" checked={restoreTabs()} onChange={(e) => setRestoreTabs(e.currentTarget.checked)} />
         </label>
+        <div class={row + " flex-wrap"}>
+          <span>{t("Proxy", "Proxy")}</span>
+          <span class="flex items-center gap-3 flex-1 justify-end">
+            <input class="w-80" placeholder={t("http://proxy:8080 (leer = Systemeinstellung)", "http://proxy:8080 (empty = system setting)")} value={proxyUrl()}
+              onChange={(e) => saveProxy(e.currentTarget.value, proxyOn())} />
+            <input type="checkbox" class="!p-0 !w-[15px] !h-[15px] accent-emerald-500" title={t("Proxy verwenden", "Use proxy")} checked={proxyOn()}
+              onChange={(e) => saveProxy(proxyUrl(), e.currentTarget.checked)} />
+          </span>
+          <p class="w-full text-xs text-mute mt-1">{t("Gilt für alle Requests; leert den Cookie-Jar. Ohne Haken oder ohne URL wird die Systemeinstellung genutzt.", "Affects all requests; clears the cookie jar. Without the tick or without a URL the system setting is used.")}</p>
+          {proxyErr() && <p class="w-full text-xs text-red-400">{proxyErr()}</p>}
+        </div>
         <div class={row}>
           <span class="whitespace-nowrap">{t("Schutz der Zugangsdaten (Tokens, Secrets)", "Protection of credentials (tokens, secrets)")}</span>
           <span class="flex items-center gap-3 whitespace-nowrap">
