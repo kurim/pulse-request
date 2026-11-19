@@ -172,6 +172,7 @@ export function updateRequest(fn: (r: Request) => void) {
 export function editTree(fn: (items: Item[]) => void) {
   setWs("collection", "items", produce(fn));
   setReplies(reconcile({}));
+  setMulti([]);
 }
 
 export function openTab(p: Path) {
@@ -239,9 +240,9 @@ export const [dropTarget, setDropTarget] = createSignal<{ path: Path; pos: DropP
 const isPrefix = (a: Path, b: Path) => a.length <= b.length && a.every((x, i) => x === b[i]);
 
 /** Moves the item at `from` next to (or into) the item at `target`; open tabs follow the moved items. */
-export function moveItem(from: Path, target: Path | null, pos: DropPos) {
+export function moveItem(from: Path, target: Path | null, pos: DropPos): Map<string, Path> | null {
   const parent = !target ? [] : pos === "into" ? target : target.slice(0, -1);
-  if (isPrefix(from, parent)) return; // not into itself or its own subtree
+  if (isPrefix(from, parent)) return null; // not into itself or its own subtree
   const apply = (root: any[], child: (n: any) => any[]) => {
     const down = (p: Path) => p.reduce((l, i) => child(l[i]), root);
     const src = down(from.slice(0, -1));
@@ -256,7 +257,7 @@ export function moveItem(from: Path, target: Path | null, pos: DropPos) {
   // A shadow tree of old paths is moved the same way and tells where every open tab ends up.
   const shadow = (items: Item[], base: Path): any[] => items.map((it, i) => ({ k: key([...base, i]), c: it.kind === "folder" ? shadow(it.items, [...base, i]) : [] }));
   const sh = shadow(ws.collection.items, []);
-  if (!apply(sh, (n) => n.c)) return;
+  if (!apply(sh, (n) => n.c)) return null;
   const where = new Map<string, Path>();
   const index = (l: any[], base: Path) => l.forEach((n, i) => (where.set(n.k, [...base, i]), index(n.c, [...base, i])));
   index(sh, []);
@@ -264,6 +265,27 @@ export function moveItem(from: Path, target: Path | null, pos: DropPos) {
   const sel = selected();
   setTabs(tabs().map((t) => where.get(key(t)) ?? t));
   if (sel) setSelected(where.get(key(sel)) ?? sel);
+  return where;
+}
+
+/** Ctrl+click multi-selection in the sidebar (tree paths). */
+export const [multi, setMulti] = createSignal<Path[]>([]);
+
+/** Moves all of `paths` (in tree order) next to / into the target, keeping their order. */
+export function moveItems(paths: Path[], target: Path | null, pos: DropPos) {
+  // drop items whose ancestor is also selected (they move along with it)
+  let todo = paths.filter((p) => !paths.some((o) => o !== p && o.length < p.length && isPrefix(o, p)));
+  todo = [...todo].sort((a, b) => { for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i]; return a.length - b.length; });
+  let tgt = target, at = pos;
+  while (todo.length) {
+    const [from, ...rest] = todo;
+    const where = moveItem(from, tgt, at);
+    const remap = (p: Path) => where?.get(key(p)) ?? p;
+    todo = rest.map(remap);
+    if (tgt) tgt = remap(tgt);
+    if (where && pos !== "into") { tgt = where.get(key(from))!; at = "after"; } // next one goes behind the one just placed
+  }
+  setMulti([]);
 }
 
 export function renameItem(p: Path, name: string) {

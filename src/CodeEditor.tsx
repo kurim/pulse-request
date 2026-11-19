@@ -6,6 +6,7 @@ import { closeBrackets, closeBracketsKeymap, autocompletion, type CompletionCont
 import { json } from "@codemirror/lang-json";
 import { javascript } from "@codemirror/lang-javascript";
 import { setVar, varInfo } from "./store";
+import { search, searchKeymap } from "@codemirror/search";
 import { oneDark } from "@codemirror/theme-one-dark";
 
 // Hover docs for the script API: path (without the pm/pr/postman root) -> [signature, description].
@@ -183,7 +184,9 @@ export default function CodeEditor(p: Props) {
     const ext: Extension[] = [
       oneDark, history(), lang.of(langExt(p.lang ?? "text")), ...(p.lang === "js" ? [apiHover(), autocompletion({ override: [apiComplete] })] : []),
       ...(p.readOnly ? [] : [closeBrackets()]),
+      ...(p.singleLine ? [] : [search({ top: true })]),
       keymap.of([
+        ...(p.singleLine ? [] : searchKeymap),
         ...(p.singleLine ? [{ key: "Enter", run: () => (p.onEnter?.(), true) }] : []),
         ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap,
       ]),
