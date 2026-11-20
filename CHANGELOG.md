@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.20] - 2026-11-20
+
+### Fixed
+- Ctrl+F now always searches the response body (it used to open the Windows find bar unless the response had focus). The search bar appears inside the response and uses the app colors.
+
 ## [2026.11.19] - 2026-11-19
 
 ### Changed
