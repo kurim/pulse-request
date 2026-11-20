@@ -5,11 +5,12 @@ import { METHOD_COLOR } from "./types";
 import TitleBar from "./TitleBar";
 import { Ico, P } from "./icons";
 
-/** Top row: request tabs on the left, environment / proxy / window controls on the right (also the window drag area). */
+/** Title row (environment / proxy / window controls, also the window drag area) with the request tabs below it. */
 export default function TabBar() {
   return (
-    <div data-tauri-drag-region class="flex items-end justify-between gap-3 min-h-[46px] pl-3 pr-2 pt-2 bg-zinc-950 shrink-0 select-none">
-      <div class="flex items-end gap-0.5 overflow-x-auto overflow-y-hidden min-w-0">
+    <div data-tauri-drag-region class="flex flex-col bg-zinc-950 shrink-0 select-none">
+      <div data-tauri-drag-region class="flex justify-end pr-2 pt-2 pb-1"><TitleBar /></div>
+      <div class="flex items-end gap-0.5 pl-3 pr-2 overflow-x-auto overflow-y-hidden min-w-0">
         <For each={tabs()}>{(p) => {
           const req = () => itemAt(p);
           const name = () => req()?.name ?? nodeAt(p)?.name;
@@ -31,7 +32,6 @@ export default function TabBar() {
           );
         }}</For>
       </div>
-      <TitleBar />
     </div>
   );
 }

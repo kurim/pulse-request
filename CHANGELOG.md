@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.21] - 2026-11-20
+
+### Changed
+- The request tabs now sit below the title bar (environment, proxy and window buttons) instead of in it.
+
 ## [2026.11.20] - 2026-11-20
 
 ### Fixed
