@@ -45,6 +45,12 @@ button:focus-visible { outline: 2px solid #a58fc2; outline-offset: -2px; }
 .mono { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
 button { @apply cursor-pointer; }
 
+.cm-panels { background: #302538 !important; color: #E8DDEB; border-color: #51405F !important; }
+.cm-panels input, .cm-panels button { background: #17121F !important; color: #E8DDEB; border: 1px solid #51405F; border-radius: 6px; padding: 1px 6px; }
+.cm-panels button:hover { background: #51405F !important; }
+.cm-panels label { color: #B09BB8; }
+.cm-searchMatch { background: #79648766 !important; }
+.cm-searchMatch-selected { background: #B09BB8aa !important; }
 .cm-api-hover { max-width: 420px; padding: 4px 8px; font-size: 12px; }
 .cm-api-hover code { display: block; word-break: break-all; font-family: ui-monospace, monospace; color: #B09BB8; white-space: pre-wrap; }
 .cm-api-hover input { width: 360px; max-width: 100%; font-family: ui-monospace, monospace; }

@@ -2,7 +2,7 @@ import { t } from "./i18n";
 import { EditorView } from "@codemirror/view";
 import { openSearchPanel } from "@codemirror/search";
 import { invoke } from "@tauri-apps/api/core";
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createMemo, createSignal, For, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import CodeEditor from "./CodeEditor";
 import Console from "./Console";
 import { Ico, P } from "./icons";
@@ -28,16 +28,24 @@ export default function ResponsePanel() {
   const cookies = () => res()?.headers.filter(([k]) => k.toLowerCase() === "set-cookie").map(([, v]) => v) ?? [];
   const statusColor = () => { const s = res()!.status; return s < 300 ? "text-ok" : s < 400 ? "text-sky-400" : s < 500 ? "text-amber-400" : "text-red-400"; };
 
-  // Ctrl+F anywhere in the response panel opens the search of the body editor (Body tab only).
+  // Ctrl+F anywhere opens the search of the response body (editors with their own search handle the key first).
   const onKey = (e: KeyboardEvent) => {
-    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "f" || tab() !== "Body") return;
-    const dom = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(".cm-editor");
-    const v = dom && EditorView.findFromDOM(dom);
-    if (v) { e.preventDefault(); v.focus(); openSearchPanel(v); }
+    if (e.defaultPrevented || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "f") return;
+    e.preventDefault(); // also suppresses the WebView's native find bar
+    if (!res()) return;
+    setTab("Body");
+    setTimeout(() => {
+      const dom = root.querySelector<HTMLElement>(".cm-editor");
+      const v = dom && EditorView.findFromDOM(dom);
+      if (v) { v.focus(); openSearchPanel(v); }
+    });
   };
+  let root!: HTMLDivElement;
+  onMount(() => window.addEventListener("keydown", onKey));
+  onCleanup(() => window.removeEventListener("keydown", onKey));
 
   return (
-    <div class="flex flex-col h-full min-h-0 bg-pane outline-none" tabIndex={-1} onKeyDown={onKey}>
+    <div ref={root} class="flex flex-col h-full min-h-0 bg-pane">
       <div class="h-[5px] shrink-0" classList={{ indet: !!sending[key(selected()!)] }} />
       <Show when={res()} fallback={
         <div class="flex-1 grid place-items-center p-6 overflow-auto">
