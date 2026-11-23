@@ -323,7 +323,10 @@ export async function init() {
     if (st === "locked") return setVaultPrompt(st); // master password mode
     if (st === "none") { // first start: random key in the OS keychain, no prompt
       try { await invoke("vault_use_keychain"); setVault("unlocked"); }
-      catch (e) { return setLoadError(`Schlüsselbund nicht verfügbar, Zugangsdaten würden unverschlüsselt gespeichert: ${e}`); } // nothing loads, so nothing is saved
+      catch (e) { // nothing loads, so nothing is saved; the dialog lets the user set a master password instead
+        setLoadError(`Schlüsselbund nicht verfügbar, Zugangsdaten würden unverschlüsselt gespeichert: ${e}`);
+        return setVaultPrompt("none");
+      }
     }
     const w = await invoke<Workspace>("load_workspace");
     if (!w.environments.some((e) => e.name === GLOBALS)) w.environments.push({ name: GLOBALS, variables: [] });
@@ -341,8 +344,7 @@ export async function init() {
       closeHooked = true;
       void getCurrentWindow().onCloseRequested(async (e) => {
         e.preventDefault(); // wait for the pending debounced saves, then really close
-        await flushSaves();
-        await getCurrentWindow().destroy();
+        if (await flushSaves()) await getCurrentWindow().destroy(); // else stay open: the error is shown
       });
     }
   } catch (e) {
@@ -352,8 +354,9 @@ export async function init() {
 
 let closeHooked = false;
 /** Pending debounced saves; flushed when the window closes so the last edit is not lost. */
-const flushers: (() => Promise<unknown> | undefined)[] = [];
-export const flushSaves = () => Promise.all(flushers.map((f) => f()));
+const flushers: (() => Promise<boolean | boolean[] | void> | undefined)[] = [];
+/** Resolves false if any pending save failed. */
+export const flushSaves = async () => (await Promise.all(flushers.map((f) => f()))).flat().every((ok) => ok !== false);
 
 function autosave<T>(read: () => T, cmd: string, arg: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -363,7 +366,7 @@ function autosave<T>(read: () => T, cmd: string, arg: string) {
     clearTimeout(timer);
     const v = pending;
     pending = undefined;
-    return v === undefined ? undefined : invoke(cmd, { [arg]: JSON.parse(v) }).catch((e) => setLoadError(String(e)));
+    return v === undefined ? undefined : invoke(cmd, { [arg]: JSON.parse(v) }).then(() => true, (e) => (setLoadError(String(e)), false));
   };
   flushers.push(run);
   createEffect(() => {
@@ -433,7 +436,7 @@ function autosaveCollection() {
   });
   function run() {
     clearTimeout(timer);
-    if (!dirty.size && !full) return;
+    if (!dirty.size && !full) return undefined;
     const keys = [...dirty];
     const all = full;
     dirty = new Set();
@@ -444,7 +447,7 @@ function autosaveCollection() {
           const path = k.split(".").map(Number);
           return invoke("save_request", { path, request: unwrap(itemAt(path)) });
         }));
-    return res.catch((e) => setLoadError(String(e)));
+    return res.then(() => true, (e) => (setLoadError(String(e)), false));
   }
   flushers.push(run);
 }

@@ -49,7 +49,25 @@ pub fn urlencoded(fields: &[KeyValue]) -> String {
 
 /// Resolves variables and sends the request. Pass a shared `Client` to reuse connections.
 pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Response> {
+    execute_in(client, req, vars, None).await
+}
+
+/// Like [`execute`]; with `root` set, a file for a binary body or form-data field that lies
+/// outside `root` fails with [`Error::Outside`] (a shared collection must not silently upload
+/// e.g. a private key).
+pub async fn execute_in(
+    client: &Client,
+    req: &Request,
+    vars: &Vars,
+    root: Option<&std::path::Path>,
+) -> Result<Response> {
     let req = resolve(req, vars);
+    let inside = |p: &std::path::Path| match (root, p.canonicalize()) {
+        (Some(r), Ok(a)) if r.canonicalize().is_ok_and(|r| !a.starts_with(r)) => {
+            Err(Error::Outside(a.display().to_string()))
+        }
+        _ => Ok(()),
+    };
     let url = final_url(&req)?;
     let method = reqwest::Method::from_bytes(req.method.as_str().as_bytes()).expect("valid method");
     let mut rb = client.request(method, url);
@@ -74,6 +92,7 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
                 form = match &f.value {
                     FormValue::Text(t) => form.text(f.key.clone(), t.clone()),
                     FormValue::File(p) => {
+                        inside(p)?;
                         let name = p
                             .file_name()
                             .map(|n| n.to_string_lossy().into_owned())
@@ -89,7 +108,10 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
         }
         Body::UrlEncoded { fields } => rb.body(urlencoded(fields)),
         Body::Raw { content, .. } => rb.body(content.clone()),
-        Body::Binary { path } => rb.body(std::fs::read(path)?),
+        Body::Binary { path } => {
+            inside(path)?;
+            rb.body(std::fs::read(path)?)
+        }
         Body::Graphql { query, variables } => {
             let vars = if variables.trim().is_empty() {
                 serde_json::Value::Null
@@ -119,7 +141,7 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
     let (mut body, mut truncated) = (Vec::new(), false);
     while let Some(chunk) = resp.chunk().await? {
         body.extend_from_slice(&chunk);
-        if body.len() >= MAX_BODY {
+        if body.len() > MAX_BODY {
             body.truncate(MAX_BODY);
             truncated = true;
             break;

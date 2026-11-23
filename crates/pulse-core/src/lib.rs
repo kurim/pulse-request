@@ -26,6 +26,9 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error("openapi error: {0}")]
     OpenApi(String),
+    /// A file outside the workspace folder; the UI asks before sending it.
+    #[error("OUTSIDE:{0}")]
+    Outside(String),
     #[error("oauth error: {0}")]
     OAuth(String),
     #[error("{0}")]

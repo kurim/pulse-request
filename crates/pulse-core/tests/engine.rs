@@ -529,3 +529,44 @@ fn single_request_save_touches_only_that_file() {
     assert_eq!(r.url, "http://changed");
     assert_eq!(items.len(), 2);
 }
+
+#[tokio::test]
+async fn body_files_outside_the_root_need_allow() {
+    let root = tempfile::tempdir().unwrap();
+    let other = tempfile::tempdir().unwrap();
+    let f = other.path().join("secret.bin");
+    std::fs::write(&f, "x").unwrap();
+    let mut r = Request::new("r", Method::Post, "http://127.0.0.1:9/");
+    r.body = Body::Binary { path: f };
+    let c = client();
+    let e = http::execute_in(&c, &r, &Vars::new(), Some(root.path()))
+        .await
+        .unwrap_err();
+    assert!(e.to_string().starts_with("OUTSIDE:"), "{e}");
+}
+
+/// Serves `n` zero bytes once.
+async fn serve_bytes(n: usize) -> String {
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}/", l.local_addr().unwrap());
+    tokio::spawn(async move {
+        let (mut s, _) = l.accept().await.unwrap();
+        let mut buf = [0u8; 4096];
+        let _ = s.read(&mut buf).await;
+        let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n");
+        let _ = s.write_all(head.as_bytes()).await;
+        let _ = s.write_all(&vec![0u8; n]).await;
+    });
+    url
+}
+
+#[tokio::test]
+async fn response_body_is_capped_at_20_mb() {
+    let c = client();
+    let over = Request::new("r", Method::Get, serve_bytes(MAX_BODY + 10).await);
+    let r = execute(&c, &over, &Vars::new()).await.unwrap();
+    assert!(r.truncated && r.body.len() == MAX_BODY);
+    let exact = Request::new("r", Method::Get, serve_bytes(MAX_BODY).await);
+    let r = execute(&c, &exact, &Vars::new()).await.unwrap();
+    assert!(!r.truncated && r.body.len() == MAX_BODY);
+}
