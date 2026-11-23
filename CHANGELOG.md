@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.27] - 2026-11-23
+
+### Changed
+- Editing in large collections is smoother: typing no longer copies the whole collection on every keystroke, and saving one request no longer reads all request files.
+
 ## [2026.11.26] - 2026-11-23
 
 ### Fixed

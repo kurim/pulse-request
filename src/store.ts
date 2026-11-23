@@ -180,11 +180,13 @@ export function updateRequest(fn: (r: Request) => void) {
       if (it?.kind === "request") fn(it);
     }),
   );
+  markDirty(p);
 }
 
 /** Structural edit (add/rename/delete); clears cached responses since paths shift. */
 export function editTree(fn: (items: Item[]) => void) {
   setWs("collection", "items", produce(fn));
+  markDirty(); // e.g. reordering requests with equal names is invisible to the name digest
   setReplies(reconcile({}));
   setMulti([]);
 }
@@ -373,16 +375,28 @@ function autosave<T>(read: () => T, cmd: string, arg: string) {
     timer = setTimeout(run, 800);
   });
 }
-/** Flattens the tree: request paths -> JSON, folders contribute only their structure. */
+/** Flattens the tree to cheap digests: folders carry their scope, requests only their name.
+ *  Request contents are not read here (that was a JSON copy of every request per keystroke);
+ *  `markDirty` reports them instead. */
 function snapshot(items: Item[], prefix: number[] = [], out = new Map<string, string>()) {
   items.forEach((it, i) => {
     const p = [...prefix, i];
     if (it.kind === "folder") {
       out.set(key(p), "F" + JSON.stringify({ ...it, items: it.items.length }));
       snapshot(it.items, p, out);
-    } else out.set(key(p), "R" + JSON.stringify(it));
+    } else out.set(key(p), "R" + it.name);
   });
   return out;
+}
+
+const hinted = new Set<string>(); // request paths edited since the last save
+let forceFull = false;
+const [dirtyTick, setDirtyTick] = createSignal(0);
+/** Tells the autosave that the request at `p` changed, or (no path) that the tree changed in a way a name digest cannot see. */
+function markDirty(p?: Path) {
+  if (p) hinted.add(key(p));
+  else forceFull = true;
+  setDirtyTick(dirtyTick() + 1);
 }
 
 /** Collection saves: edits that only touch request contents go to disk one request at a time. */
@@ -394,6 +408,7 @@ function autosaveCollection() {
   let full = false;
   createEffect(() => {
     if (!loaded()) return;
+    dirtyTick();
     const c = ws.collection;
     const meta = JSON.stringify({ name: c.name, scope: c.scope });
     const snap = snapshot(c.items);
@@ -408,6 +423,10 @@ function autosaveCollection() {
       if (sameShape && v[0] === "R" && old.get(k)?.[0] === "R") dirty.add(k);
       else full = true;
     }
+    hinted.forEach((k) => dirty.add(k));
+    hinted.clear();
+    if (forceFull) full = true;
+    forceFull = false;
     if (!sameShape || meta !== oldMeta) full = true;
     clearTimeout(timer);
     timer = setTimeout(run, 800);
