@@ -458,6 +458,7 @@ async fn flow(
     env: Vec<KeyValue>,
     globals: Vec<KeyValue>,
     scopes: Vec<Scope>,
+    file_root: Option<std::path::PathBuf>,
 ) -> Result<SendResult, String> {
     let inherited = inherit_from(&mut req, &scopes);
     let mut environment = vars::from_environment(&Environment {
@@ -514,7 +515,7 @@ async fn flow(
         .await
         .map_err(|e| e.to_string())?;
     let sent = sent(&req, &all);
-    let resp = pulse_core::execute(&client, &req, &all)
+    let resp = pulse_core::http::execute_in(&client, &req, &all, file_root.as_deref())
         .await
         .map_err(|e| e.to_string())?;
 
@@ -578,6 +579,7 @@ async fn send_request(
         environment,
         globals,
         scopes,
+        (!allow_outside).then(|| app.dir.clone()),
     ));
     app.running
         .lock()
@@ -832,6 +834,7 @@ mod tests {
             vec![KeyValue::new("a", "from-env")],
             vec![KeyValue::new("g", "glob")],
             scopes,
+            None,
         )
         .await
         .unwrap();

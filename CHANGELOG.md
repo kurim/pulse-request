@@ -7,6 +7,14 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.28] - 2026-11-23
+
+### Fixed
+- Files used as binary body or form-data file field are now covered by the warning too: sending a file from outside the workspace folder asks for confirmation first.
+- If the keychain is unavailable on first start, the master-password dialog opens next to the error, so the app can still be started.
+- Closing the window now stays open (and shows the error) if the last edits could not be saved.
+- A response of exactly 20 MB is no longer marked "truncated".
+
 ## [2026.11.27] - 2026-11-23
 
 ### Changed
