@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.30] - 2026-11-23
+
+### Changed
+- Internal cleanup: bundle import and export moved into their own module. No change in behavior.
+
 ## [2026.11.29] - 2026-11-23
 
 ### Fixed
