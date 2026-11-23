@@ -7,6 +7,12 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.29] - 2026-11-23
+
+### Fixed
+- The warning for files outside the workspace folder also applies when the workspace folder itself cannot be found (e.g. an unplugged drive).
+- A save that failed (e.g. a locked file) is kept and retried on the next edit or when closing the window, instead of being dropped.
+
 ## [2026.11.28] - 2026-11-23
 
 ### Fixed

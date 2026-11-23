@@ -48,7 +48,7 @@ async fn get_with_variables_and_params() {
     req.headers
         .push(KeyValue::new("Authorization", "Bearer {{token}}"));
     let vars: HashMap<_, _> = [("base".into(), base), ("token".into(), "abc".into())].into();
-    let resp = execute(&Client::new(), &req, &vars).await.unwrap();
+    let resp = execute(&Client::new(), &req, &vars, None).await.unwrap();
     assert_eq!((resp.status, resp.text().as_str()), (200, "hello"));
     assert!(resp
         .headers
@@ -67,7 +67,7 @@ async fn post_json_sets_content_type() {
         kind: RawKind::Json,
         content: r#"{"a":1}"#.into(),
     };
-    execute(&Client::new(), &req, &HashMap::new())
+    execute(&Client::new(), &req, &HashMap::new(), None)
         .await
         .unwrap();
     let raw = h.await.unwrap().to_lowercase();
@@ -85,7 +85,7 @@ async fn urlencoded_skips_disabled() {
     req.body = Body::UrlEncoded {
         fields: vec![KeyValue::new("a", "1 2"), off],
     };
-    execute(&Client::new(), &req, &HashMap::new())
+    execute(&Client::new(), &req, &HashMap::new(), None)
         .await
         .unwrap();
     assert!(h.await.unwrap().ends_with("a=1+2"));
@@ -95,7 +95,7 @@ async fn urlencoded_skips_disabled() {
 async fn invalid_url_errors() {
     let req = Request::new("t", Method::Get, "{{unset}}/x");
     assert!(matches!(
-        execute(&Client::new(), &req, &HashMap::new()).await,
+        execute(&Client::new(), &req, &HashMap::new(), None).await,
         Err(Error::Url(_))
     ));
 }
@@ -198,7 +198,7 @@ async fn per_request_timeout_applies() {
     });
     let mut req = Request::new("t", Method::Get, url);
     req.timeout_secs = Some(1);
-    assert!(execute(&Client::new(), &req, &HashMap::new())
+    assert!(execute(&Client::new(), &req, &HashMap::new(), None)
         .await
         .is_err());
 }
@@ -223,7 +223,7 @@ async fn cookie_jar_keeps_cookies_between_requests() {
     let c = client();
     let req = Request::new("t", Method::Get, url);
     for _ in 0..2 {
-        execute(&c, &req, &HashMap::new()).await.unwrap();
+        execute(&c, &req, &HashMap::new(), None).await.unwrap();
     }
     let seen = h.await.unwrap();
     assert!(
@@ -252,7 +252,7 @@ async fn form_data_uploads_a_file() {
             },
         ],
     };
-    execute(&Client::new(), &req, &HashMap::new())
+    execute(&Client::new(), &req, &HashMap::new(), None)
         .await
         .unwrap();
     let raw = h.await.unwrap();
@@ -445,7 +445,7 @@ async fn default_headers_sent_and_can_be_switched_off() {
         content: "{}".into(),
     };
     req.disabled_defaults = vec!["user-agent".into(), "content-type".into()];
-    execute(&Client::new(), &req, &HashMap::new())
+    execute(&Client::new(), &req, &HashMap::new(), None)
         .await
         .unwrap();
     let raw = h.await.unwrap().to_lowercase();
@@ -463,7 +463,7 @@ async fn default_headers_sent_and_can_be_switched_off() {
     req.body = Body::UrlEncoded {
         fields: vec![KeyValue::new("a", "b c")],
     };
-    execute(&Client::new(), &req, &HashMap::new())
+    execute(&Client::new(), &req, &HashMap::new(), None)
         .await
         .unwrap();
     let raw = h.await.unwrap().to_lowercase();
@@ -539,7 +539,13 @@ async fn body_files_outside_the_root_need_allow() {
     let mut r = Request::new("r", Method::Post, "http://127.0.0.1:9/");
     r.body = Body::Binary { path: f };
     let c = client();
-    let e = http::execute_in(&c, &r, &Vars::new(), Some(root.path()))
+    let e = execute(&c, &r, &Vars::new(), Some(root.path()))
+        .await
+        .unwrap_err();
+    assert!(e.to_string().starts_with("OUTSIDE:"), "{e}");
+    // a workspace folder that cannot be resolved must not switch the check off
+    let gone = root.path().join("unplugged");
+    let e = execute(&c, &r, &Vars::new(), Some(&gone))
         .await
         .unwrap_err();
     assert!(e.to_string().starts_with("OUTSIDE:"), "{e}");
@@ -564,9 +570,9 @@ async fn serve_bytes(n: usize) -> String {
 async fn response_body_is_capped_at_20_mb() {
     let c = client();
     let over = Request::new("r", Method::Get, serve_bytes(MAX_BODY + 10).await);
-    let r = execute(&c, &over, &Vars::new()).await.unwrap();
+    let r = execute(&c, &over, &Vars::new(), None).await.unwrap();
     assert!(r.truncated && r.body.len() == MAX_BODY);
     let exact = Request::new("r", Method::Get, serve_bytes(MAX_BODY).await);
-    let r = execute(&c, &exact, &Vars::new()).await.unwrap();
+    let r = execute(&c, &exact, &Vars::new(), None).await.unwrap();
     assert!(!r.truncated && r.body.len() == MAX_BODY);
 }
