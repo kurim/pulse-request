@@ -366,7 +366,8 @@ function autosave<T>(read: () => T, cmd: string, arg: string) {
     clearTimeout(timer);
     const v = pending;
     pending = undefined;
-    return v === undefined ? undefined : invoke(cmd, { [arg]: JSON.parse(v) }).then(() => true, (e) => (setLoadError(String(e)), false));
+    // a failed save stays pending (unless newer edits arrived), so the next flush retries it
+    return v === undefined ? undefined : invoke(cmd, { [arg]: JSON.parse(v) }).then(() => true, (e) => (pending ??= v, setLoadError(String(e)), false));
   };
   flushers.push(run);
   createEffect(() => {
@@ -441,13 +442,14 @@ function autosaveCollection() {
     const all = full;
     dirty = new Set();
     full = false;
+    const retry = () => { keys.forEach((k) => dirty.add(k)); full ||= all; };
     const res = all
       ? invoke("save_collection", { collection: unwrap(ws.collection) })
       : Promise.all(keys.map((k) => {
           const path = k.split(".").map(Number);
           return invoke("save_request", { path, request: unwrap(itemAt(path)) });
         }));
-    return res.then(() => true, (e) => (setLoadError(String(e)), false));
+    return res.then(() => true, (e) => (retry(), setLoadError(String(e)), false));
   }
   flushers.push(run);
 }

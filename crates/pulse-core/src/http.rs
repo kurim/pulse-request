@@ -48,14 +48,10 @@ pub fn urlencoded(fields: &[KeyValue]) -> String {
 }
 
 /// Resolves variables and sends the request. Pass a shared `Client` to reuse connections.
-pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Response> {
-    execute_in(client, req, vars, None).await
-}
-
-/// Like [`execute`]; with `root` set, a file for a binary body or form-data field that lies
-/// outside `root` fails with [`Error::Outside`] (a shared collection must not silently upload
-/// e.g. a private key).
-pub async fn execute_in(
+/// With `root` set, a file for a binary body or form-data field that lies outside `root` (or
+/// when `root` itself cannot be resolved) fails with [`Error::Outside`]: a shared collection
+/// must not silently upload e.g. a private key.
+pub async fn execute(
     client: &Client,
     req: &Request,
     vars: &Vars,
@@ -63,7 +59,8 @@ pub async fn execute_in(
 ) -> Result<Response> {
     let req = resolve(req, vars);
     let inside = |p: &std::path::Path| match (root, p.canonicalize()) {
-        (Some(r), Ok(a)) if r.canonicalize().is_ok_and(|r| !a.starts_with(r)) => {
+        // an unresolvable root (e.g. unplugged drive) counts as outside: fail closed
+        (Some(r), Ok(a)) if r.canonicalize().map_or(true, |r| !a.starts_with(r)) => {
             Err(Error::Outside(a.display().to_string()))
         }
         _ => Ok(()),

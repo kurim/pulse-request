@@ -253,8 +253,9 @@ pub fn read_files(dir: &Path, vars: &mut [KeyValue], allow_outside: bool) -> Res
     {
         let path = dir.join(&v.value);
         if !allow_outside {
-            if let (Ok(p), Ok(d)) = (path.canonicalize(), dir.canonicalize()) {
-                if !p.starts_with(&d) {
+            // an unresolvable workspace folder (e.g. unplugged drive) counts as outside
+            if let Ok(p) = path.canonicalize() {
+                if dir.canonicalize().map_or(true, |d| !p.starts_with(&d)) {
                     return Err(format!("{OUTSIDE}{}", p.display()));
                 }
             }
@@ -325,6 +326,9 @@ mod tests {
         let sub = d.join("w");
         std::fs::create_dir_all(&sub).unwrap();
         assert!(read_files(&sub, &mut [out.clone()], false)
+            .unwrap_err()
+            .starts_with(OUTSIDE));
+        assert!(read_files(&d.join("unplugged"), &mut [out.clone()], false)
             .unwrap_err()
             .starts_with(OUTSIDE));
         read_files(&sub, &mut [out], true).unwrap();
