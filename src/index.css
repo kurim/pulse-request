@@ -49,6 +49,15 @@ button { @apply cursor-pointer; }
 .cm-panels input, .cm-panels button { background: #17121F !important; color: #E8DDEB; border: 1px solid #51405F; border-radius: 6px; padding: 1px 6px; }
 .cm-panels button:hover { background: #51405F !important; }
 .cm-panels label { color: #B09BB8; }
+/* search panel: bigger, controls vertically centered (CodeMirror pins the close button to the top by default) */
+.cm-panel.cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 40px 8px 12px !important; font-size: 14px; }
+.cm-panel.cm-search br { display: none; }
+.cm-panel.cm-search input[type=text] { height: 30px; min-width: 200px; font-size: 14px; padding: 2px 8px; margin: 0; }
+.cm-panel.cm-search button[name] { height: 30px; padding: 2px 12px; font-size: 13px; margin: 0; }
+.cm-panel.cm-search label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.cm-panel.cm-search input[type=checkbox] { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: #9A86A6; }
+.cm-panel.cm-search button[name=close] { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); width: 28px; height: 28px; padding: 0; font-size: 20px; line-height: 1; border: 0; background: transparent !important; }
+.cm-panel.cm-search button[name=close]:hover { background: #51405F !important; }
 .cm-searchMatch { background: #79648766 !important; }
 .cm-searchMatch-selected { background: #B09BB8aa !important; }
 .cm-api-hover { max-width: 420px; padding: 4px 8px; font-size: 12px; }
