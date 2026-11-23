@@ -485,3 +485,47 @@ fn console_url_and_body_match_what_is_sent() {
     );
     assert_eq!(http::urlencoded(&r.params), "x=a%26b+c");
 }
+
+#[test]
+fn single_request_save_touches_only_that_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let req = |n: &str| Item::Request(Request::new(n, Method::Get, "http://x"));
+    let mut c = Collection {
+        name: "c".into(),
+        scope: Scope::default(),
+        items: vec![
+            req("a"),
+            Item::Folder {
+                name: "f".into(),
+                scope: Scope::default(),
+                items: vec![req("b"), req("c")],
+            },
+        ],
+    };
+    storage::save_collection(dir.path(), &c).unwrap();
+    let Item::Folder { items, .. } = &mut c.items[1] else {
+        panic!()
+    };
+    let Item::Request(r) = &mut items[1] else {
+        panic!()
+    };
+    r.url = "http://changed".into();
+    let Item::Request(a) = &mut c.items[0] else {
+        panic!()
+    };
+    a.url = "http://unsaved".into();
+    storage::save_request_at(dir.path(), &c, &[1, 1]).unwrap();
+    let back = storage::load_collection(dir.path()).unwrap();
+    let Item::Request(a) = &back.items[0] else {
+        panic!()
+    };
+    assert_eq!(a.url, "http://x"); // not written
+    let Item::Folder { items, .. } = &back.items[1] else {
+        panic!()
+    };
+    let Item::Request(r) = &items[1] else {
+        panic!()
+    };
+    assert_eq!(r.url, "http://changed");
+    assert_eq!(items.len(), 2);
+}

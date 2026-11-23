@@ -275,13 +275,18 @@ fn set_proxy(app: State<'_, App>, url: String) -> Result<(), String> {
 }
 
 /// Writes the collection, with credentials encrypted when a password is set.
-fn write_collection(app: &App, c: &Collection) -> Result<(), String> {
+/// `only` = index path of the one request to write; the rest of the tree stays untouched.
+fn write_collection(app: &App, c: &Collection, only: Option<&[usize]>) -> Result<(), String> {
     let vault = app.vault.lock().unwrap();
-    let r = match vault.as_ref() {
-        Some(v) => storage::save_collection(&app.dir, &v.seal_collection(c)),
+    let write = |c: &Collection| match only {
+        Some(p) => storage::save_request_at(&app.dir, c, p),
         None => storage::save_collection(&app.dir, c),
     };
-    r.map_err(|e| e.to_string())
+    match vault.as_ref() {
+        Some(v) => write(&v.seal_collection(c)),
+        None => write(c),
+    }
+    .map_err(|e| e.to_string())
 }
 
 /// "none" (nothing protected yet), "locked" (master password needed) or "unlocked".
@@ -384,7 +389,7 @@ fn vault_use_keychain(app: State<'_, App>) -> Result<(), String> {
 #[tauri::command]
 fn save_collection(app: State<'_, App>, collection: Collection) -> Result<(), String> {
     let mut mirror = app.mirror.lock().unwrap();
-    write_collection(&app, &collection)?;
+    write_collection(&app, &collection, None)?;
     *mirror = Some(collection);
     Ok(())
 }
@@ -400,7 +405,7 @@ fn save_request(app: State<'_, App>, path: Vec<usize>, request: Request) -> Resu
         match items.get_mut(*i) {
             Some(Item::Request(r)) if last => {
                 *r = request;
-                return write_collection(&app, c);
+                return write_collection(&app, c, Some(&path));
             }
             Some(Item::Folder { items: sub, .. }) if !last => items = sub,
             _ => break,

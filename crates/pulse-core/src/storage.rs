@@ -85,33 +85,45 @@ pub fn save_collection(dir: &Path, c: &Collection) -> Result<()> {
             scope: c.scope.clone(),
         },
     )?;
-    write_items(dir, &c.items)
+    write_items(dir, &c.items, None)
 }
 
-fn write_items(dir: &Path, items: &[Item]) -> Result<()> {
+/// Writes only the request at `path` (index path through the tree); everything else on disk is
+/// left untouched, so a single edit does not read every request file.
+pub fn save_request_at(dir: &Path, c: &Collection, path: &[usize]) -> Result<()> {
+    write_items(dir, &c.items, Some(path))
+}
+
+/// `only`: write just the item at that index path (names of all siblings are still computed).
+fn write_items(dir: &Path, items: &[Item], only: Option<&[usize]>) -> Result<()> {
     let mut taken = vec![ENV_DIR.to_string()];
     let mut keep = std::collections::HashSet::new();
     let mut order = vec![];
-    for item in items {
+    for (i, item) in items.iter().enumerate() {
+        let active = only.is_none_or(|o| o.first() == Some(&i));
         match item {
             Item::Request(r) => {
                 let file = format!("{}{REQ_EXT}", unique(&mut taken, slug(&r.name)));
-                write_json(&dir.join(&file), r)?;
+                if active {
+                    write_json(&dir.join(&file), r)?;
+                }
                 order.push(file.clone());
                 keep.insert(file);
             }
             Item::Folder { name, items, scope } => {
                 let base = unique(&mut taken, slug(name));
                 let sub = dir.join(&base);
-                fs::create_dir_all(&sub)?;
-                write_json(
-                    &sub.join("folder.json"),
-                    &Meta {
-                        name: name.clone(),
-                        scope: scope.clone(),
-                    },
-                )?;
-                write_items(&sub, items)?;
+                if active {
+                    fs::create_dir_all(&sub)?;
+                    write_json(
+                        &sub.join("folder.json"),
+                        &Meta {
+                            name: name.clone(),
+                            scope: scope.clone(),
+                        },
+                    )?;
+                    write_items(&sub, items, only.map(|o| &o[1..]))?;
+                }
                 order.push(base.clone());
                 keep.insert(base);
             }
