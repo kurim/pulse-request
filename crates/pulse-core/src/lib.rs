@@ -26,8 +26,6 @@ pub enum Error {
     Json(#[from] serde_json::Error),
     #[error("openapi error: {0}")]
     OpenApi(String),
-    #[error("invalid header: {0}")]
-    Header(String),
     #[error("oauth error: {0}")]
     OAuth(String),
     #[error("{0}")]

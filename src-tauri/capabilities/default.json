@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Default window permissions",
   "windows": ["main"],
-  "permissions": ["core:default", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-close", "core:window:allow-start-dragging", "core:window:allow-is-maximized", "core:window:allow-maximize", "core:window:allow-set-size", "core:window:allow-inner-size", "updater:default", "process:allow-restart"]
+  "permissions": ["core:default", "core:window:allow-minimize", "core:window:allow-toggle-maximize", "core:window:allow-close", "core:window:allow-destroy", "core:window:allow-start-dragging", "core:window:allow-is-maximized", "core:window:allow-maximize", "core:window:allow-set-size", "core:window:allow-inner-size", "updater:default", "process:allow-restart"]
 }

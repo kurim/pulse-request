@@ -2,7 +2,6 @@
 //! QuickJS has no file or network access; scripts only see the state passed in `ScriptState`.
 
 use pulse_core::{KeyValue, Request, Response};
-use rand::RngCore;
 use rquickjs::{Context, Ctx, Exception, Function, Runtime};
 use rsa::{
     pkcs1::DecodeRsaPrivateKey,
@@ -129,7 +128,9 @@ fn random(ctx: &Ctx<'_>, n: usize) -> rquickjs::Result<Vec<u8>> {
         return throw(ctx, "random length too large");
     }
     let mut b = vec![0u8; n];
-    rand::thread_rng().fill_bytes(&mut b);
+    if getrandom::fill(&mut b).is_err() {
+        return throw(ctx, "no OS randomness");
+    }
     Ok(b)
 }
 
@@ -175,7 +176,12 @@ fn install_native(ctx: &Ctx<'_>) -> rquickjs::Result<()> {
     n.set(
         "randomHex",
         Function::new(ctx.clone(), |c: Ctx<'_>, len: usize| {
-            Ok::<_, rquickjs::Error>(hex::encode(random(&c, len)?))
+            Ok::<_, rquickjs::Error>(
+                random(&c, len)?
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>(),
+            )
         })?,
     )?;
     n.set(
@@ -184,7 +190,7 @@ fn install_native(ctx: &Ctx<'_>) -> rquickjs::Result<()> {
     )?;
     n.set(
         "sha256",
-        Function::new(ctx.clone(), |s: String| hex::encode(Sha256::digest(s)))?,
+        Function::new(ctx.clone(), |s: String| format!("{:x}", Sha256::digest(s)))?,
     )?;
     n.set(
         "sha256Base64",

@@ -2922,7 +2922,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-core"
-version = "2026.11.23"
+version = "2026.11.26"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -2940,9 +2940,10 @@ dependencies = [
 
 [[package]]
 name = "pulse-request"
-version = "2026.11.23"
+version = "2026.11.26"
 dependencies = [
  "base64 0.22.1",
+ "getrandom 0.3.4",
  "keyring",
  "pulse-core",
  "pulse-script",
@@ -2959,10 +2960,10 @@ dependencies = [
 
 [[package]]
 name = "pulse-script"
-version = "2026.11.23"
+version = "2026.11.26"
 dependencies = [
  "base64 0.22.1",
- "hex",
+ "getrandom 0.3.4",
  "pulse-core",
  "rand 0.8.8",
  "rquickjs",

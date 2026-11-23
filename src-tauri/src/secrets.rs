@@ -12,6 +12,7 @@ fn entry(name: &str) -> Result<keyring::Entry, String> {
 // secret is split: the main entry holds "chunks:N", the pieces live under "<name>#i".
 const CHUNK: usize = 500;
 const MARK: &str = "chunks:";
+pub const OUTSIDE: &str = "OUTSIDE:";
 
 fn split(value: &str) -> Vec<String> {
     let c: Vec<char> = value.chars().collect();
@@ -49,6 +50,102 @@ fn get(name: &str) -> Result<String, String> {
         .collect()
 }
 
+/// Removes the entry and all its chunks; missing entries are fine.
+fn del(name: &str) {
+    let Ok(e) = entry(name) else { return };
+    if let Some(n) = e
+        .get_password()
+        .ok()
+        .and_then(|m| m.strip_prefix(MARK)?.parse::<usize>().ok())
+    {
+        (0..n).for_each(|i| {
+            if let Ok(c) = entry(&format!("{name}#{i}")) {
+                let _ = c.delete_credential();
+            }
+        });
+    }
+    let _ = e.delete_credential();
+}
+
+/// Random id kept in the workspace folder (`.pulse-id`), so keychain entries survive moving or
+/// renaming the folder. Falls back to the path if the id cannot be stored.
+fn workspace_id(dir: &Path) -> String {
+    let f = dir.join(".pulse-id");
+    if let Ok(id) = std::fs::read_to_string(&f) {
+        if !id.trim().is_empty() {
+            return id.trim().into();
+        }
+    }
+    let mut b = [0u8; 16];
+    let id = match getrandom::fill(&mut b) {
+        Ok(()) => b.iter().map(|x| format!("{x:02x}")).collect::<String>(),
+        Err(_) => return dir.display().to_string(),
+    };
+    match std::fs::create_dir_all(dir).and_then(|()| std::fs::write(&f, &id)) {
+        Ok(()) => id,
+        Err(_) => dir.display().to_string(),
+    }
+}
+
+fn del_all(dir: &Path, env: &str, key: &str) {
+    del(&name(dir, env, key));
+    del(&legacy(dir, env, key));
+}
+
+fn name(dir: &Path, env: &str, key: &str) -> String {
+    format!("{}|{env}|{key}", workspace_id(dir))
+}
+
+/// Entry name used before workspace ids existed.
+fn legacy(dir: &Path, env: &str, key: &str) -> String {
+    format!("{}|{env}|{key}", dir.display())
+}
+
+/// The vault's random key from the OS keychain (Windows Credential Manager); created if asked.
+pub fn vault_key(dir: &Path, create: bool) -> Result<[u8; 32], String> {
+    use base64::{engine::general_purpose::STANDARD as B64, Engine};
+    let err = |e: keyring::Error| format!("Schlüsselbund: {e}");
+    let new = entry(&format!("vault-key|{}", workspace_id(dir)))?;
+    let old = entry(&format!("vault-key|{}", dir.display()))?;
+    let got = match new.get_password() {
+        Err(keyring::Error::NoEntry) => match old.get_password() {
+            Ok(p) => {
+                new.set_password(&p).map_err(err)?; // migrate from the path-based name
+                let _ = old.delete_credential();
+                Ok(p)
+            }
+            e => e,
+        },
+        r => r,
+    };
+    match got {
+        Ok(p) => B64
+            .decode(p)
+            .ok()
+            .and_then(|b| <[u8; 32]>::try_from(b).ok())
+            .ok_or_else(|| "Schlüsselbund: ungültiger Schlüssel".to_string()),
+        Err(keyring::Error::NoEntry) if create => {
+            let k = pulse_core::vault::random_key().map_err(|e| e.to_string())?;
+            new.set_password(&B64.encode(k)).map_err(err)?;
+            Ok(k)
+        }
+        Err(keyring::Error::NoEntry) => Err(
+            "Der Schlüssel im Windows-Schlüsselspeicher fehlt (anderer Benutzer oder Rechner?). Die verschlüsselten Zugangsdaten sind ohne ihn nicht lesbar."
+                .into(),
+        ),
+        Err(e) => Err(err(e)),
+    }
+}
+
+/// Deletes the keychain entries of every secret in `envs` (after they moved into the vault).
+pub fn purge(dir: &Path, envs: &[Environment]) {
+    for env in envs {
+        for v in env.variables.iter().filter(|v| v.kind == VarKind::Secret) {
+            del_all(dir, &env.name, &v.key);
+        }
+    }
+}
+
 /// Moves secret values into the keychain and returns copies safe to write to disk.
 /// Fails (instead of falling back to plain text) if the keychain is unavailable.
 /// With a password vault the values are encrypted into the JSON instead (no keychain).
@@ -60,6 +157,21 @@ pub fn store(
     if let Some(v) = vault {
         return Ok(v.seal_environments(envs));
     }
+    // entries of renamed or deleted environments and variables must not stay behind
+    let old = pulse_core::storage::load_environments(dir).unwrap_or_default();
+    for env in &old {
+        for v in env.variables.iter().filter(|v| v.kind == VarKind::Secret) {
+            let kept = envs.iter().any(|e| {
+                e.name == env.name
+                    && e.variables
+                        .iter()
+                        .any(|n| n.kind == VarKind::Secret && n.key == v.key)
+            });
+            if !kept {
+                del_all(dir, &env.name, &v.key);
+            }
+        }
+    }
     let mut out = envs.to_vec();
     for env in &mut out {
         for v in env
@@ -68,11 +180,11 @@ pub fn store(
             .filter(|v| v.kind == VarKind::Secret)
         {
             if !v.key.is_empty() {
-                let name = format!("{}|{}|{}", dir.display(), env.name, v.key);
                 if v.value.is_empty() {
-                    let _ = entry(&name)?.delete_credential();
+                    del_all(dir, &env.name, &v.key);
                 } else {
-                    put(&name, &v.value)?;
+                    put(&name(dir, &env.name, &v.key), &v.value)?;
+                    del(&legacy(dir, &env.name, &v.key));
                 }
             }
             v.value.clear();
@@ -92,8 +204,10 @@ pub fn fill(dir: &Path, envs: &mut [Environment], vault: Option<&Vault>) {
             .iter_mut()
             .filter(|v| v.kind == VarKind::Secret && v.value.is_empty())
         {
-            if let Ok(p) = get(&format!("{}|{}|{}", dir.display(), env.name, v.key)) {
-                v.value = p;
+            if let Ok(p) =
+                get(&name(dir, &env.name, &v.key)).or_else(|_| get(&legacy(dir, &env.name, &v.key)))
+            {
+                v.value = p; // a legacy entry moves to the id-based name on the next save
             }
         }
     }
@@ -129,12 +243,23 @@ fn decode_text(b: &[u8]) -> Result<String, String> {
 
 /// Replaces the path of every enabled file variable with the file's content (relative paths
 /// are relative to the workspace folder).
-pub fn read_files(dir: &Path, vars: &mut [KeyValue]) -> Result<(), String> {
+/// Unless `allow_outside`, a path leading out of the workspace folder (absolute, or `..`) fails
+/// with `OUTSIDE:<path>` so the UI can ask first: a shared collection must not silently send
+/// e.g. a private key to another host.
+pub fn read_files(dir: &Path, vars: &mut [KeyValue], allow_outside: bool) -> Result<(), String> {
     for v in vars
         .iter_mut()
         .filter(|v| v.enabled && v.kind == VarKind::File)
     {
-        v.value = std::fs::read(dir.join(&v.value))
+        let path = dir.join(&v.value);
+        if !allow_outside {
+            if let (Ok(p), Ok(d)) = (path.canonicalize(), dir.canonicalize()) {
+                if !p.starts_with(&d) {
+                    return Err(format!("{OUTSIDE}{}", p.display()));
+                }
+            }
+        }
+        v.value = std::fs::read(path)
             .map_err(|e| e.to_string())
             .and_then(|b| decode_text(&b))
             .map_err(|e| {
@@ -168,7 +293,7 @@ mod tests {
             name: "e".into(),
             variables: vec![s, KeyValue::new("a", "b")],
         };
-        let out = store(Path::new("/w"), &[env], None).unwrap();
+        let out = store(&std::env::temp_dir().join("pulse-secrets-ws"), &[env], None).unwrap();
         assert_eq!(out[0].variables[0].value, "");
         assert_eq!(out[0].variables[1].value, "b");
 
@@ -178,7 +303,7 @@ mod tests {
         let mut f = KeyValue::new("pem", "k.pem");
         f.kind = VarKind::File;
         let mut vars = vec![f.clone()];
-        read_files(&d, &mut vars).unwrap();
+        read_files(&d, &mut vars, false).unwrap();
         assert_eq!(vars[0].value, "-----BEGIN-----");
         let u16: Vec<u8> = "-----BEGIN-----"
             .encode_utf16()
@@ -192,10 +317,18 @@ mod tests {
             let mut g = f.clone();
             g.value = name.into();
             let mut vars = vec![g];
-            read_files(&d, &mut vars).unwrap();
+            read_files(&d, &mut vars, false).unwrap();
             assert_eq!(vars[0].value, "-----BEGIN-----", "{name}");
         }
+        let mut out = f.clone();
+        out.value = d.join("k.pem").to_string_lossy().into_owned();
+        let sub = d.join("w");
+        std::fs::create_dir_all(&sub).unwrap();
+        assert!(read_files(&sub, &mut [out.clone()], false)
+            .unwrap_err()
+            .starts_with(OUTSIDE));
+        read_files(&sub, &mut [out], true).unwrap();
         f.value = "missing.pem".into();
-        assert!(read_files(&d, &mut [f]).unwrap_err().contains("pem"));
+        assert!(read_files(&d, &mut [f], false).unwrap_err().contains("pem"));
     }
 }

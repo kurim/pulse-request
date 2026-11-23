@@ -66,6 +66,7 @@ export default function ResponsePanel() {
           <span class={`font-semibold px-2 py-0.5 rounded-md bg-card ${statusColor()}`}>{res()!.status} {res()!.status_text}</span>
           <span class="text-zinc-400">{res()!.time_ms} ms</span>
           <span class="text-zinc-400">{fmtSize(res()!.size)}</span>
+          <Show when={res()!.truncated}><span class="text-amber-400" title={t("Größere Antworten werden bei 20 MB abgeschnitten", "Responses over 20 MB are cut off")}>{t("abgeschnitten", "truncated")}</span></Show>
           <div class="flex gap-1 ml-4">
             <For each={TABS}>{(id) =>
               <button class="h-10 px-2.5 border-b-2 -mb-px" classList={{ "border-emerald-500 text-white font-medium": tab() === id, "border-transparent text-mute hover:text-[#e8e5eb]": tab() !== id }}

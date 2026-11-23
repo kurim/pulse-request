@@ -50,6 +50,7 @@ fn response_json_and_text() {
         status_text: "OK".into(),
         headers: vec![("Content-Type".into(), "application/json".into())],
         body: br#"{"token":"t1"}"#.to_vec(),
+        truncated: false,
         time_ms: 12,
     });
     let o = run(
@@ -135,6 +136,7 @@ fn pm_test_and_expect_record_results() {
         status_text: "OK".into(),
         headers: vec![("Content-Type".into(), "application/json".into())],
         body: br#"{"a":[1,2],"n":5}"#.to_vec(),
+        truncated: false,
         time_ms: 3,
     });
     let o = run(
@@ -195,6 +197,7 @@ fn legacy_postman_api_and_pr_alias() {
         status_text: "OK".into(),
         headers: vec![("Content-Type".into(), "application/json".into())],
         body: br#"{"result":{"seed":"abc"}}"#.to_vec(),
+        truncated: false,
         time_ms: 3,
     });
     s.url = "https://api.example.com:8443/path?q=1".into();

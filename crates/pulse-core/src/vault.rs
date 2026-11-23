@@ -95,8 +95,10 @@ impl Vault {
             check: self.seal(CHECK),
         };
         std::fs::create_dir_all(dir)?;
-        std::fs::write(dir.join(FILE), serde_json::to_string_pretty(&f)? + "\n")?;
-        Ok(())
+        crate::storage::write_atomic(
+            &dir.join(FILE),
+            (serde_json::to_string_pretty(&f)? + "\n").as_bytes(),
+        )
     }
 
     pub fn unlock(dir: &Path, password: &str) -> Result<Vault> {
@@ -136,7 +138,7 @@ impl Vault {
     /// The nonce is derived from the plaintext, so saving an unchanged secret yields identical
     /// bytes (no git churn). Equal plaintexts give equal ciphertexts; nothing else leaks.
     pub fn seal(&self, plain: &str) -> String {
-        if plain.is_empty() || plain.starts_with(PREFIX) {
+        if plain.is_empty() {
             return plain.into();
         }
         let n = Sha256::digest([plain.as_bytes(), b"nonce"].concat());
@@ -241,6 +243,14 @@ impl Vault {
 mod tests {
     use super::*;
     use crate::{KeyValue, Method, Request};
+
+    #[test]
+    fn secret_that_looks_encrypted_survives() {
+        let (v, _) = Vault::with_password("pw").unwrap();
+        let s = v.seal("enc:v1:hello");
+        assert_ne!(s, "enc:v1:hello");
+        assert_eq!(v.open(&s).as_deref(), Some("enc:v1:hello"));
+    }
 
     #[test]
     fn keychain_vault_needs_the_right_key() {

@@ -7,6 +7,36 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.26] - 2026-11-23
+
+### Fixed
+- When an import file is neither a valid OpenAPI spec nor a valid Postman collection, the error message now mentions both.
+
+## [2026.11.25] - 2026-11-23
+
+### Added
+- Responses larger than 20 MB are cut off and marked "truncated" instead of using up memory.
+- Sending a request whose file variable points outside the workspace folder now asks for confirmation first.
+
+### Changed
+- Secret variables and the workspace key are stored in the keychain under a random workspace id (file `.pulse-id`), so moving or renaming the workspace folder no longer makes them disappear. Existing entries are migrated automatically.
+- The console now shows exactly the URL and form body that are sent (e.g. `a%26b` instead of `a&b`).
+
+### Fixed
+- Edits made less than a second before closing the window are saved now.
+- Workspace files are written to a temporary file first and then renamed, so a crash cannot leave a half-written file.
+- Deleting a secret or renaming/deleting an environment or variable also removes its keychain entries (including long values), and moving to a password vault clears the old ones.
+
+## [2026.11.24] - 2026-11-23
+
+### Fixed
+- Saving environments no longer deletes the existing ones first: if one file cannot be written (virus scanner, full disk), the others stay.
+- OAuth 2.0 login: providers that send the refresh token only once (e.g. Google) no longer require "Get token" again after an hour.
+- If the keychain key cannot be created on first start, the app now shows an error instead of silently saving credentials in plain text.
+- Imported Postman URLs with escaped characters (e.g. `%20`) are no longer encoded twice when sent.
+- A secret that starts with `enc:v1:` is now stored encrypted and read back correctly.
+- The OAuth callback no longer crashes on a stray `%` followed by a non-ASCII character.
+
 ## [2026.11.23] - 2026-11-23
 
 ### Changed

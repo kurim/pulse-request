@@ -38,6 +38,8 @@ struct SendResult {
     headers: Vec<(String, String)>,
     body: String,
     size: usize,
+    /// The body was cut at 20 MB.
+    truncated: bool,
     time_ms: u64,
     logs: Vec<LogLine>,
     tests: Vec<TestResult>,
@@ -62,23 +64,12 @@ struct Sent {
 fn sent(req: &Request, vars: &HashMap<String, String>) -> Sent {
     use pulse_core::{Body, FormValue};
     let r = vars::resolve(req, vars);
-    let mut url = r.url.clone();
-    let q: Vec<_> = r.params.iter().filter(|p| p.enabled).collect();
-    if !q.is_empty() {
-        let join = if url.contains('?') { '&' } else { '?' };
-        let q: Vec<_> = q.iter().map(|p| format!("{}={}", p.key, p.value)).collect();
-        url = format!("{url}{join}{}", q.join("&"));
-    }
-    let pairs = |f: &[KeyValue]| {
-        f.iter()
-            .filter(|f| f.enabled)
-            .map(|f| format!("{}={}", f.key, f.value))
-            .collect::<Vec<_>>()
-    };
+    // the same URL and form body the send step builds
+    let url = pulse_core::http::final_url(&r).map_or_else(|_| r.url.clone(), |u| u.to_string());
     let body = match &r.body {
         Body::None => String::new(),
         Body::Raw { content, .. } => content.clone(),
-        Body::UrlEncoded { fields } => pairs(fields).join("&"),
+        Body::UrlEncoded { fields } => pulse_core::http::urlencoded(fields),
         Body::FormData { fields } => fields
             .iter()
             .filter(|f| f.enabled)
@@ -158,13 +149,21 @@ struct Imported {
 #[tauri::command]
 fn import_spec(text: String) -> Result<Imported, String> {
     // Postman collections and OpenAPI specs are told apart by their shape.
-    if let Ok(p) = pulse_core::postman::import(&text) {
+    let postman = pulse_core::postman::import(&text);
+    if let Ok(p) = postman {
         return Ok(Imported {
             collection: p.collection,
             environment: p.environment,
         });
     }
-    let i = pulse_core::openapi::import(&text).map_err(|e| e.to_string())?;
+    let i = pulse_core::openapi::import(&text).map_err(|e| {
+        // a broken Postman file would otherwise only show the OpenAPI error
+        let pe = postman
+            .err()
+            .map(|p| format!(" (Postman: {p})"))
+            .unwrap_or_default();
+        format!("{e}{pe}")
+    })?;
     Ok(Imported {
         collection: i.collection,
         environment: Some(i.environment),
@@ -285,33 +284,6 @@ fn write_collection(app: &App, c: &Collection) -> Result<(), String> {
     r.map_err(|e| e.to_string())
 }
 
-/// The vault's random key from the OS keychain (Windows Credential Manager); created if asked.
-fn keychain_key(dir: &std::path::Path, create: bool) -> Result<[u8; 32], String> {
-    let e = keyring::Entry::new("PulseRequest", &format!("vault-key|{}", dir.display()))
-        .map_err(|e| format!("Schlüsselbund: {e}"))?;
-    match e.get_password() {
-        Ok(p) => {
-            use base64::{engine::general_purpose::STANDARD as B64, Engine};
-            B64.decode(p)
-                .ok()
-                .and_then(|b| <[u8; 32]>::try_from(b).ok())
-                .ok_or_else(|| "Schlüsselbund: ungültiger Schlüssel".to_string())
-        }
-        Err(keyring::Error::NoEntry) if create => {
-            use base64::{engine::general_purpose::STANDARD as B64, Engine};
-            let k = pulse_core::vault::random_key().map_err(|e| e.to_string())?;
-            e.set_password(&B64.encode(k))
-                .map_err(|e| format!("Schlüsselbund: {e}"))?;
-            Ok(k)
-        }
-        Err(keyring::Error::NoEntry) => Err(
-            "Der Schlüssel im Windows-Schlüsselspeicher fehlt (anderer Benutzer oder Rechner?). Die verschlüsselten Zugangsdaten sind ohne ihn nicht lesbar."
-                .into(),
-        ),
-        Err(e) => Err(format!("Schlüsselbund: {e}")),
-    }
-}
-
 /// "none" (nothing protected yet), "locked" (master password needed) or "unlocked".
 /// A keychain vault is unlocked here without a prompt.
 #[tauri::command]
@@ -326,7 +298,7 @@ fn vault_status(app: State<'_, App>) -> Result<&'static str, String> {
     if !pulse_core::vault::is_keychain(&app.dir) {
         return Ok("locked");
     }
-    let k = keychain_key(&app.dir, false)?;
+    let k = secrets::vault_key(&app.dir, false)?;
     *vault =
         Some(pulse_core::vault::Vault::unlock_with_key(&app.dir, &k).map_err(|e| e.to_string())?);
     Ok("unlocked")
@@ -373,6 +345,7 @@ fn rekey(
         storage::save_collection(&app.dir, &v.seal_collection(&c)).map_err(|e| e.to_string())?;
         storage::save_environments(&app.dir, &v.seal_environments(&e))
             .map_err(|e| e.to_string())?;
+        secrets::purge(&app.dir, &e); // the keychain copies are obsolete now
     }
     *guard = Some(v);
     Ok(())
@@ -403,7 +376,7 @@ fn vault_use_keychain(app: State<'_, App>) -> Result<(), String> {
         return Err("locked".into());
     }
     rekey(&app, || {
-        let k = keychain_key(&app.dir, true)?;
+        let k = secrets::vault_key(&app.dir, true)?;
         pulse_core::vault::Vault::create_with_key(&app.dir, &k).map_err(|e| e.to_string())
     })
 }
@@ -569,6 +542,7 @@ async fn flow(
         status_text: resp.status_text.clone(),
         headers: resp.headers.clone(),
         size: resp.size(),
+        truncated: resp.truncated,
         body: resp.text(),
         time_ms: resp.time_ms as u64,
         logs,
@@ -588,9 +562,10 @@ async fn send_request(
     mut environment: Vec<KeyValue>,
     mut globals: Vec<KeyValue>,
     scopes: Vec<Scope>,
+    allow_outside: bool,
 ) -> Result<SendResult, String> {
-    secrets::read_files(&app.dir, &mut environment)?;
-    secrets::read_files(&app.dir, &mut globals)?;
+    secrets::read_files(&app.dir, &mut environment, allow_outside)?;
+    secrets::read_files(&app.dir, &mut globals, allow_outside)?;
     let task = tauri::async_runtime::spawn(flow(
         app.client.lock().unwrap().clone(),
         app.tokens.clone(),
