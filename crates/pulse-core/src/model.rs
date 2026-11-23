@@ -337,8 +337,13 @@ pub struct Response {
     pub status_text: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// The body was cut at [`MAX_BODY`] bytes.
+    pub truncated: bool,
     pub time_ms: u128,
 }
+
+/// Larger responses are cut here so one big download cannot exhaust memory.
+pub const MAX_BODY: usize = 20 * 1024 * 1024;
 
 impl Response {
     pub fn size(&self) -> usize {

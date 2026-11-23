@@ -95,8 +95,10 @@ impl Vault {
             check: self.seal(CHECK),
         };
         std::fs::create_dir_all(dir)?;
-        std::fs::write(dir.join(FILE), serde_json::to_string_pretty(&f)? + "\n")?;
-        Ok(())
+        crate::storage::write_atomic(
+            &dir.join(FILE),
+            (serde_json::to_string_pretty(&f)? + "\n").as_bytes(),
+        )
     }
 
     pub fn unlock(dir: &Path, password: &str) -> Result<Vault> {

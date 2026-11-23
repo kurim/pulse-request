@@ -60,7 +60,15 @@ fn write_json<T: Serialize>(path: &Path, v: &T) -> Result<()> {
     if fs::read(path).is_ok_and(|old| old == s.as_bytes()) {
         return Ok(());
     }
-    fs::write(path, s)?;
+    write_atomic(path, s.as_bytes())
+}
+
+/// Writes next to the target and renames over it, so a crash never leaves a half-written file.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    fs::write(&tmp, bytes)?;
+    fs::rename(&tmp, path)?;
     Ok(())
 }
 
@@ -166,12 +174,6 @@ fn read_items(dir: &Path) -> Result<Vec<Item>> {
         }
     }
     Ok(items)
-}
-
-pub fn save_environment(dir: &Path, env: &Environment) -> Result<()> {
-    let d = dir.join(ENV_DIR);
-    fs::create_dir_all(&d)?;
-    write_json(&d.join(format!("{}.json", slug(&env.name))), env)
 }
 
 /// Replaces all stored environments with `envs`. New files are written first and only then are

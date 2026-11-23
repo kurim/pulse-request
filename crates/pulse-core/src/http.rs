@@ -21,19 +21,36 @@ pub fn client_with_proxy(proxy: &str) -> Result<Client> {
     b.build().map_err(|e| Error::Url(e.to_string()))
 }
 
+/// The URL that is sent: the (resolved) request URL plus its enabled params, percent-encoded.
+pub fn final_url(req: &Request) -> Result<reqwest::Url> {
+    let mut url = reqwest::Url::parse(&req.url).map_err(|e| Error::Url(e.to_string()))?;
+    let params: Vec<_> = req.params.iter().filter(|p| p.enabled).collect();
+    if !params.is_empty() {
+        let mut q = url.query_pairs_mut();
+        for p in params {
+            q.append_pair(&p.key, &p.value);
+        }
+    }
+    Ok(url)
+}
+
+/// The `application/x-www-form-urlencoded` body for the enabled fields.
+pub fn urlencoded(fields: &[KeyValue]) -> String {
+    // Encoded by hand: `rb.form()` would force its own Content-Type even when the user switched it off.
+    let mut enc = reqwest::Url::parse("http://x").expect("static url");
+    enc.query_pairs_mut().extend_pairs(
+        fields
+            .iter()
+            .filter(|f| f.enabled)
+            .map(|f| (&f.key, &f.value)),
+    );
+    enc.query().unwrap_or("").to_string()
+}
+
 /// Resolves variables and sends the request. Pass a shared `Client` to reuse connections.
 pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Response> {
     let req = resolve(req, vars);
-    let mut url = reqwest::Url::parse(&req.url).map_err(|e| Error::Url(e.to_string()))?;
-    {
-        let params: Vec<_> = req.params.iter().filter(|p| p.enabled).collect();
-        if !params.is_empty() {
-            let mut q = url.query_pairs_mut();
-            for p in params {
-                q.append_pair(&p.key, &p.value);
-            }
-        }
-    }
+    let url = final_url(&req)?;
     let method = reqwest::Method::from_bytes(req.method.as_str().as_bytes()).expect("valid method");
     let mut rb = client.request(method, url);
     // 0 = no timeout (reqwest has none by default)
@@ -70,17 +87,7 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
             }
             rb.multipart(form)
         }
-        Body::UrlEncoded { fields } => {
-            let pairs: Vec<_> = fields
-                .iter()
-                .filter(|f| f.enabled)
-                .map(|f| (&f.key, &f.value))
-                .collect();
-            // Encoded by hand: `rb.form()` would force its own Content-Type even when the user switched it off.
-            let mut enc = reqwest::Url::parse("http://x").expect("static url");
-            enc.query_pairs_mut().extend_pairs(pairs);
-            rb.body(enc.query().unwrap_or("").to_string())
-        }
+        Body::UrlEncoded { fields } => rb.body(urlencoded(fields)),
         Body::Raw { content, .. } => rb.body(content.clone()),
         Body::Binary { path } => rb.body(std::fs::read(path)?),
         Body::Graphql { query, variables } => {
@@ -108,8 +115,18 @@ pub async fn execute(client: &Client, req: &Request, vars: &Vars) -> Result<Resp
             )
         })
         .collect();
-    let body = resp.bytes().await?.to_vec();
+    let mut resp = resp;
+    let (mut body, mut truncated) = (Vec::new(), false);
+    while let Some(chunk) = resp.chunk().await? {
+        body.extend_from_slice(&chunk);
+        if body.len() >= MAX_BODY {
+            body.truncate(MAX_BODY);
+            truncated = true;
+            break;
+        }
+    }
     Ok(Response {
+        truncated,
         status: status.as_u16(),
         status_text: status.canonical_reason().unwrap_or("").to_string(),
         headers,

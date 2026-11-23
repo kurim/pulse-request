@@ -150,7 +150,7 @@ fn storage_roundtrip() {
         name: "Dev".into(),
         variables: vec![KeyValue::new("base", "http://x")],
     };
-    storage::save_environment(dir.path(), &env).unwrap();
+    storage::save_environments(dir.path(), std::slice::from_ref(&env)).unwrap();
     assert_eq!(storage::load_environments(dir.path()).unwrap(), vec![env]);
 }
 
@@ -473,4 +473,15 @@ async fn default_headers_sent_and_can_be_switched_off() {
             && raw.ends_with("a=b+c"),
         "{raw}"
     );
+}
+
+#[test]
+fn console_url_and_body_match_what_is_sent() {
+    let mut r = Request::new("r", Method::Get, "http://h/p");
+    r.params = vec![KeyValue::new("x", "a&b c")];
+    assert_eq!(
+        http::final_url(&r).unwrap().as_str(),
+        "http://h/p?x=a%26b+c"
+    );
+    assert_eq!(http::urlencoded(&r.params), "x=a%26b+c");
 }

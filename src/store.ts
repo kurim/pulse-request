@@ -1,6 +1,7 @@
 import { createEffect, createRoot, createSignal, on } from "solid-js";
 import { createStore, produce, reconcile, unwrap } from "solid-js/store";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Auth, Collection, Environment, Item, KeyValue, Request, Scope, SendResult, Workspace } from "./types";
 import { emptyScope, newRequest } from "./types";
 import { t } from "./i18n";
@@ -43,7 +44,7 @@ export const applyProxy = () => proxyActive() && invoke("set_proxy", { url: prox
 const [savedTabs, saveTabs] = persisted<{ tabs: Path[]; selected: Path | null }>("pulse.tabs", { tabs: [], selected: null });
 export const [envName, setEnvNameRaw] = createSignal(localStorage.getItem("pulse.env") ?? "");
 /** In-app confirmation (native confirm() is unreliable in the Tauri webview). */
-export const [confirmReq, setConfirmReq] = createSignal<{ msg: string; ok: () => void } | null>(null);
+export const [confirmReq, setConfirmReq] = createSignal<{ msg: string; ok: () => void; no?: () => void; label?: string } | null>(null);
 /** Password dialog for encrypted exports/imports; `ok` may throw to show the error and keep the dialog open. */
 export const [passReq, setPassReq] = createSignal<{ msg: string; repeat: boolean; ok: (pw: string) => Promise<void> } | null>(null);
 export const askPassword = (msg: string, repeat: boolean, ok: (pw: string) => Promise<void>) => setPassReq({ msg, repeat, ok });
@@ -334,20 +335,42 @@ export async function init() {
       setSelected(sel && open.some((p) => key(p) === key(sel)) ? sel : open[0] ?? null);
     }
     setLoaded(true);
+    if (!closeHooked) {
+      closeHooked = true;
+      void getCurrentWindow().onCloseRequested(async (e) => {
+        e.preventDefault(); // wait for the pending debounced saves, then really close
+        await flushSaves();
+        await getCurrentWindow().destroy();
+      });
+    }
   } catch (e) {
     setLoadError(String(e));
   }
 }
 
+let closeHooked = false;
+/** Pending debounced saves; flushed when the window closes so the last edit is not lost. */
+const flushers: (() => Promise<unknown> | undefined)[] = [];
+export const flushSaves = () => Promise.all(flushers.map((f) => f()));
+
 function autosave<T>(read: () => T, cmd: string, arg: string) {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: string | undefined;
   let first = true;
+  const run = () => {
+    clearTimeout(timer);
+    const v = pending;
+    pending = undefined;
+    return v === undefined ? undefined : invoke(cmd, { [arg]: JSON.parse(v) }).catch((e) => setLoadError(String(e)));
+  };
+  flushers.push(run);
   createEffect(() => {
     if (!loaded()) return;
     const v = JSON.stringify(read());
     if (first) { first = false; return; } // skip the load itself
+    pending = v;
     clearTimeout(timer);
-    timer = setTimeout(() => invoke(cmd, { [arg]: JSON.parse(v) }).catch((e) => setLoadError(String(e))), 800);
+    timer = setTimeout(run, 800);
   });
 }
 /** Flattens the tree: request paths -> JSON, folders contribute only their structure. */
@@ -387,20 +410,24 @@ function autosaveCollection() {
     }
     if (!sameShape || meta !== oldMeta) full = true;
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      const keys = [...dirty];
-      const all = full;
-      dirty = new Set();
-      full = false;
-      const run = all
-        ? invoke("save_collection", { collection: unwrap(ws.collection) })
-        : Promise.all(keys.map((k) => {
-            const path = k.split(".").map(Number);
-            return invoke("save_request", { path, request: unwrap(itemAt(path)) });
-          }));
-      run.catch((e) => setLoadError(String(e)));
-    }, 800);
+    timer = setTimeout(run, 800);
   });
+  function run() {
+    clearTimeout(timer);
+    if (!dirty.size && !full) return;
+    const keys = [...dirty];
+    const all = full;
+    dirty = new Set();
+    full = false;
+    const res = all
+      ? invoke("save_collection", { collection: unwrap(ws.collection) })
+      : Promise.all(keys.map((k) => {
+          const path = k.split(".").map(Number);
+          return invoke("save_request", { path, request: unwrap(itemAt(path)) });
+        }));
+    return res.catch((e) => setLoadError(String(e)));
+  }
+  flushers.push(run);
 }
 createRoot(() => {
   // Every tab switch re-applies the bound environment, so a manual deselect/switch lasts only until the next tab.
@@ -441,7 +468,7 @@ export async function authorize(auth: Auth): Promise<string> {
 
 /** Sends the request at `p` (current tab by default) and stores the reply; returns it. */
 /** `data` = one runner iteration: its values act as variables for this call only. */
-export async function sendAt(p: Path | null, data: Record<string, string> = {}): Promise<Reply | undefined> {
+export async function sendAt(p: Path | null, data: Record<string, string> = {}, allowOutside = false): Promise<Reply | undefined> {
   const req = p && itemAt(p);
   if (!p || req?.kind !== "request") return;
   const k = key(p);
@@ -457,6 +484,7 @@ export async function sendAt(p: Path | null, data: Record<string, string> = {}):
       environment: JSON.parse(JSON.stringify(unwrap(env))),
       globals: clone(ws.environments.find((e) => e.name === GLOBALS)?.variables ?? []),
       scopes: clone(scopesFor(p)),
+      allowOutside,
     });
     // iteration values must not leak into the environment: put the real rows back
     for (const k of Object.keys(data)) { const o = base.find((x) => x.key === k && x.enabled); if (o) r.environment[k] = o.value; else delete r.environment[k]; }
@@ -466,6 +494,13 @@ export async function sendAt(p: Path | null, data: Record<string, string> = {}):
     logEntry({ name: req.name, method: r.sent.method, url: r.sent.url, res: r });
     return (setReplies(k, { ok: r }), { ok: r });
   } catch (e) {
+    const m = /^OUTSIDE:(.*)$/s.exec(String(e)); // a file variable points outside the workspace folder
+    if (m) return new Promise((resolve) => setConfirmReq({
+      msg: t(`Eine Datei-Variable liest „${m[1]}“ außerhalb des Workspace-Ordners und sendet den Inhalt an den Server. Trotzdem senden?`, `A file variable reads "${m[1]}" outside the workspace folder and sends its content to the server. Send anyway?`),
+      label: t("Senden", "Send"),
+      ok: () => resolve(sendAt(p, data, true)),
+      no: () => resolve({ error: t("Abgebrochen", "Cancelled") }),
+    }));
     logEntry({ name: req.name, method: req.method, url: req.url, error: String(e) });
     return (setReplies(k, { error: String(e) }), { error: String(e) });
   } finally {
