@@ -58,7 +58,7 @@ export default function RequestPanel() {
   return (
     <div class="flex flex-col h-full min-h-0">
       <div class="px-5 pt-3 pb-3">
-       <input class="block w-full mb-2 bg-transparent border border-transparent hover:border-edge focus:border-emerald-500 rounded-md px-1.5 py-0.5 text-base font-semibold text-[#e8e5eb] outline-none"
+       <input class="block w-full mb-2 bg-transparent border border-transparent hover:border-edge focus:border-emerald-500 rounded-xl px-2.5 py-0.5 text-base font-semibold text-[#e8e5eb] outline-none"
          title={t("Titel (benennt den Request um)", "Title (renames the request)")} value={itemAt(selected()!)?.name ?? ""}
          onInput={(e) => e.currentTarget.value.trim() && renameItem(selected()!, e.currentTarget.value)}
          onBlur={(e) => { e.currentTarget.value = itemAt(selected()!)?.name ?? ""; }}
