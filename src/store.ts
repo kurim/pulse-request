@@ -319,7 +319,8 @@ export async function init() {
     setVault(st);
     if (st === "locked") return setVaultPrompt(st); // master password mode
     if (st === "none") { // first start: random key in the OS keychain, no prompt
-      try { await invoke("vault_use_keychain"); setVault("unlocked"); } catch { /* keychain unavailable: continue unprotected */ }
+      try { await invoke("vault_use_keychain"); setVault("unlocked"); }
+      catch (e) { return setLoadError(`Schlüsselbund nicht verfügbar, Zugangsdaten würden unverschlüsselt gespeichert: ${e}`); } // nothing loads, so nothing is saved
     }
     const w = await invoke<Workspace>("load_workspace");
     if (!w.environments.some((e) => e.name === GLOBALS)) w.environments.push({ name: GLOBALS, variables: [] });

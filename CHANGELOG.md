@@ -7,6 +7,16 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.24] - 2026-11-23
+
+### Fixed
+- Saving environments no longer deletes the existing ones first: if one file cannot be written (virus scanner, full disk), the others stay.
+- OAuth 2.0 login: providers that send the refresh token only once (e.g. Google) no longer require "Get token" again after an hour.
+- If the keychain key cannot be created on first start, the app now shows an error instead of silently saving credentials in plain text.
+- Imported Postman URLs with escaped characters (e.g. `%20`) are no longer encoded twice when sent.
+- A secret that starts with `enc:v1:` is now stored encrypted and read back correctly.
+- The OAuth callback no longer crashes on a stray `%` followed by a non-ASCII character.
+
 ## [2026.11.23] - 2026-11-23
 
 ### Changed

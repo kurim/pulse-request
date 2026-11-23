@@ -174,22 +174,24 @@ pub fn save_environment(dir: &Path, env: &Environment) -> Result<()> {
     write_json(&d.join(format!("{}.json", slug(&env.name))), env)
 }
 
-/// Replaces all stored environments with `envs` (so deleted ones disappear from disk).
+/// Replaces all stored environments with `envs`. New files are written first and only then are
+/// stale ones removed, so a failed write never loses the existing environments.
 pub fn save_environments(dir: &Path, envs: &[Environment]) -> Result<()> {
     let d = dir.join(ENV_DIR);
-    if d.exists() {
-        for e in fs::read_dir(&d)? {
-            let p = e?.path();
-            if p.extension().is_some_and(|x| x == "json") {
-                fs::remove_file(p)?;
-            }
-        }
-    }
+    fs::create_dir_all(&d)?;
     let mut taken = vec![];
     for env in envs {
-        fs::create_dir_all(&d)?;
         let file = unique(&mut taken, slug(&env.name));
         write_json(&d.join(format!("{file}.json")), env)?;
+    }
+    for e in fs::read_dir(&d)? {
+        let p = e?.path();
+        let keep = p
+            .file_stem()
+            .is_some_and(|s| taken.contains(&s.to_string_lossy().to_lowercase()));
+        if p.extension().is_some_and(|x| x == "json") && !keep {
+            fs::remove_file(p)?;
+        }
     }
     Ok(())
 }

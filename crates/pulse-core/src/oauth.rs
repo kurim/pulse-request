@@ -94,11 +94,13 @@ async fn token_request(
     let ttl = json["expires_in"]
         .as_u64()
         .map_or(300, |e| e.saturating_sub(30));
-    let refresh = json["refresh_token"].as_str().map(String::from);
-    cache
-        .lock()
-        .unwrap()
-        .insert(key.to_string(), (token.clone(), now() + ttl, refresh));
+    let mut cache = cache.lock().unwrap();
+    // many providers send a refresh token only once: keep the old one when the reply has none
+    let refresh = json["refresh_token"]
+        .as_str()
+        .map(String::from)
+        .or_else(|| cache.get(key).and_then(|e| e.2.clone()));
+    cache.insert(key.to_string(), (token.clone(), now() + ttl, refresh));
     Ok(token)
 }
 
@@ -186,18 +188,22 @@ fn pct(s: &str) -> String {
         .collect()
 }
 
-fn unpct(s: &str) -> String {
+/// Percent-decodes `s`; `plus_is_space` is for form-encoded text (`+` = space).
+pub(crate) fn unpct(s: &str, plus_is_space: bool) -> String {
     let b = s.as_bytes();
     let (mut out, mut i) = (Vec::new(), 0);
     while i < b.len() {
         match b[i] {
-            b'+' => out.push(b' '),
-            b'%' if i + 2 < b.len() => match u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                Ok(v) => {
+            b'+' if plus_is_space => out.push(b' '),
+            b'%' => match s
+                .get(i + 1..i + 3)
+                .and_then(|h| u8::from_str_radix(h, 16).ok())
+            {
+                Some(v) => {
                     out.push(v);
                     i += 2;
                 }
-                Err(_) => out.push(b'%'),
+                None => out.push(b'%'),
             },
             c => out.push(c),
         }
@@ -276,7 +282,7 @@ pub async fn wait_for_code(listener: &tokio::net::TcpListener, p: &Pending) -> R
                 .split('&')
                 .filter_map(|kv| kv.split_once('='))
                 .find(|(n, _)| *n == k)
-                .map(|(_, v)| unpct(v))
+                .map(|(_, v)| unpct(v, true))
         };
         let reply = |status: &str, msg: &str| {
             let body =
@@ -336,4 +342,17 @@ pub async fn authorize_finish(
     form.retain(|(k, v)| !v.is_empty() || *k == "grant_type");
     token_request(client, &c.token_url, &form, &c.key, cache).await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unpct;
+
+    #[test]
+    fn unpct_survives_stray_percent() {
+        assert_eq!(unpct("a%20b+c", true), "a b c");
+        assert_eq!(unpct("a%20b+c", false), "a b+c");
+        assert_eq!(unpct("100%é", true), "100%é");
+        assert_eq!(unpct("x%4", true), "x%4");
+    }
 }

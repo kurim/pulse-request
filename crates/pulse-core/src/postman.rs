@@ -1,6 +1,7 @@
 //! Postman Collection v2.1 import (JSON). Scripts are taken over as-is: they run on the
 //! pm.* API of pulse-script (no pm.test/expect yet), descriptions become row descriptions.
 use crate::model::*;
+use crate::oauth::unpct;
 use crate::{Error, Result};
 use serde_json::Value;
 
@@ -181,7 +182,7 @@ fn request(item: &Value) -> Request {
         query
             .split('&')
             .filter_map(|p| p.split_once('=').or((!p.is_empty()).then_some((p, ""))))
-            .map(|(k, v)| KeyValue::new(k, v))
+            .map(|(k, v)| KeyValue::new(unpct(k, false), unpct(v, false)))
             .collect()
     };
     req.headers = rows(&r["header"]);
@@ -242,6 +243,22 @@ pub fn import(text: &str) -> Result<Imported> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn raw_url_query_is_percent_decoded() {
+        let i = import(
+            r#"{"info":{"name":"P","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+            "item":[{"name":"r","request":{"method":"GET","url":"https://x/y?q=a%20b&p=1+2"}}]}"#,
+        )
+        .unwrap();
+        let Item::Request(r) = &i.collection.items[0] else {
+            panic!()
+        };
+        assert_eq!(
+            (r.params[0].value.as_str(), r.params[1].value.as_str()),
+            ("a b", "1+2")
+        );
+    }
 
     #[test]
     fn imports_oauth2_auth() {

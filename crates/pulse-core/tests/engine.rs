@@ -310,6 +310,20 @@ async fn oauth2_client_credentials_fetches_once_and_caches() {
 }
 
 #[test]
+fn failed_environment_write_keeps_existing_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let env = |n: &str| Environment {
+        name: n.into(),
+        variables: vec![],
+    };
+    storage::save_environments(dir.path(), &[env("keep")]).unwrap();
+    // a directory where "bad.json" should go makes that one write fail
+    std::fs::create_dir(dir.path().join("environments/bad.json")).unwrap();
+    assert!(storage::save_environments(dir.path(), &[env("good"), env("bad")]).is_err());
+    assert!(dir.path().join("environments/keep.json").exists());
+}
+
+#[test]
 fn proxy_url_is_validated() {
     assert!(client_with_proxy("").is_ok());
     assert!(client_with_proxy("http://127.0.0.1:8080").is_ok());
@@ -321,12 +335,14 @@ async fn oauth2_authorization_code_with_pkce_and_refresh() {
     use pulse_core::oauth::{authorize_finish, resolve, wait_for_code, TokenCache};
     // token endpoint: first the code exchange (returns a refresh token and expires at once), then the refresh
     let first = r#"{"access_token":"a1","refresh_token":"r1","expires_in":1}"#;
-    let second = r#"{"access_token":"a2","expires_in":3600}"#;
+    // no new refresh token here (as Google does): the old one must be kept
+    let second = r#"{"access_token":"a2","expires_in":1}"#;
+    let third = r#"{"access_token":"a3","expires_in":3600}"#;
     let tok = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", tok.local_addr().unwrap());
     let h = tokio::spawn(async move {
         let mut seen = vec![];
-        for body in [first, second] {
+        for body in [first, second, third] {
             let (mut s, _) = tok.accept().await.unwrap();
             let mut buf = vec![0u8; 8192];
             let n = s.read(&mut buf).await.unwrap();
@@ -401,6 +417,9 @@ async fn oauth2_authorization_code_with_pkce_and_refresh() {
     // expires_in 1 s is below the 30 s margin, so the next resolve refreshes
     let a = resolve(&c, &auth, &vars, &cache).await.unwrap();
     assert_eq!(a, Auth::Bearer { token: "a2".into() });
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    let a = resolve(&c, &auth, &vars, &cache).await.unwrap();
+    assert_eq!(a, Auth::Bearer { token: "a3".into() });
     let seen = h.await.unwrap();
     assert!(
         seen[0].contains("grant_type=authorization_code")
@@ -414,6 +433,7 @@ async fn oauth2_authorization_code_with_pkce_and_refresh() {
         "{}",
         seen[1]
     );
+    assert!(seen[2].contains("refresh_token=r1"), "{}", seen[2]);
 }
 
 #[tokio::test]
