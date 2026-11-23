@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.22] - 2026-11-23
+
+### Changed
+- The search bar (Ctrl+F) is larger and its close button and checkboxes (match case, regexp, by word) are vertically centered.
+
 ## [2026.11.21] - 2026-11-20
 
 ### Changed
