@@ -149,13 +149,21 @@ struct Imported {
 #[tauri::command]
 fn import_spec(text: String) -> Result<Imported, String> {
     // Postman collections and OpenAPI specs are told apart by their shape.
-    if let Ok(p) = pulse_core::postman::import(&text) {
+    let postman = pulse_core::postman::import(&text);
+    if let Ok(p) = postman {
         return Ok(Imported {
             collection: p.collection,
             environment: p.environment,
         });
     }
-    let i = pulse_core::openapi::import(&text).map_err(|e| e.to_string())?;
+    let i = pulse_core::openapi::import(&text).map_err(|e| {
+        // a broken Postman file would otherwise only show the OpenAPI error
+        let pe = postman
+            .err()
+            .map(|p| format!(" (Postman: {p})"))
+            .unwrap_or_default();
+        format!("{e}{pe}")
+    })?;
     Ok(Imported {
         collection: i.collection,
         environment: Some(i.environment),

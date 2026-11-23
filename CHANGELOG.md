@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.26] - 2026-11-23
+
+### Fixed
+- When an import file is neither a valid OpenAPI spec nor a valid Postman collection, the error message now mentions both.
+
 ## [2026.11.25] - 2026-11-23
 
 ### Added

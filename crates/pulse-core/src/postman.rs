@@ -155,7 +155,7 @@ fn body(b: &Value) -> Body {
 fn request(item: &Value) -> Request {
     let r = &item["request"];
     // `request` may be just a URL string
-    let url = if r.is_string() { &r["x"] } else { &r["url"] };
+    let url = &r["url"];
     let raw = r
         .as_str()
         .or_else(|| url.as_str())
