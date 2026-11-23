@@ -3,6 +3,6 @@ resolver = "2"
 members = ["src-tauri", "crates/pulse-core", "crates/pulse-script"]
 
 [workspace.package]
-version = "2026.11.22"
+version = "2026.11.23"
 edition = "2021"
 license = "MIT"

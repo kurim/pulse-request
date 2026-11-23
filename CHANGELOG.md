@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.23] - 2026-11-23
+
+### Changed
+- The request title field now uses the same corner radius as the URL bar with the method button.
+
 ## [2026.11.22] - 2026-11-23
 
 ### Changed
