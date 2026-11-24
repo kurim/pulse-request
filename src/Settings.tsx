@@ -2,7 +2,7 @@ import { createSignal, onMount, Show } from "solid-js";
 import { invoke } from "@tauri-apps/api/core";
 import Select from "./Select";
 import { lang, setLang, t, type Lang } from "./i18n";
-import { restoreTabs, setRestoreTabs, setVaultPrompt, setLoadError, vaultMode, setVaultMode, proxyOn, proxyUrl, setProxy } from "./store";
+import { restoreTabs, setRestoreTabs, setVaultPrompt, setLoadError, vaultMode, setVaultMode, proxyOn, proxyUrl, setProxy, outsideOk, setOutsideOk } from "./store";
 
 export const [settingsOpen, setSettingsOpen] = createSignal(false);
 
@@ -25,6 +25,10 @@ export default function Settings() {
           <span>{t("Geöffnete Tabs beim Start wiederherstellen", "Restore open tabs on startup")}</span>
           <input type="checkbox" class="!p-0 !w-[15px] !h-[15px] accent-emerald-500" checked={restoreTabs()} onChange={(e) => setRestoreTabs(e.currentTarget.checked)} />
         </label>
+        <div class={row}>
+          <span>{t("Dateien außerhalb des Workspace: Rückfrage entfällt in", "Files outside the workspace: no longer asking in")} {outsideOk().length ? outsideOk().map((n) => n || t("(ohne Umgebung)", "(no environment)")).join(", ") : t("keiner Umgebung", "no environment")}</span>
+          <button class="px-3 h-[30px] bg-field border border-edge rounded-lg hover:bg-[#262033] disabled:opacity-40" disabled={!outsideOk().length} onClick={() => setOutsideOk([])}>{t("Zurücksetzen", "Reset")}</button>
+        </div>
         <div class={row + " flex-wrap"}>
           <span>{t("Proxy", "Proxy")}</span>
           <span class="flex items-center gap-3 flex-1 justify-end">

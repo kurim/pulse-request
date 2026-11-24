@@ -7,10 +7,18 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
-## [2026.11.31] - 2026-11-24
+## [2026.11.33] - 2026-11-24
 
 ### Changed
 - Internal: added automated tests that make sure shared `.pulse.json` bundles contain no passwords or tokens without an export password, and that password-protected bundles import back unchanged. No change in behavior.
+
+## [2026.11.31] - 2026-11-24
+
+### Added
+- The warning for files outside the workspace folder now has a "Don't ask again" checkbox. It applies to the current environment only; Settings lists these environments and can reset them.
+
+### Changed
+- The warning shows the file path without the Windows `\\?\` prefix.
 
 ## [2026.11.30] - 2026-11-23
 
