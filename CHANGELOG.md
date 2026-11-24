@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.31] - 2026-11-24
+
+### Changed
+- Internal: added automated tests that make sure shared `.pulse.json` bundles contain no passwords or tokens without an export password, and that password-protected bundles import back unchanged. No change in behavior.
+
 ## [2026.11.30] - 2026-11-23
 
 ### Changed

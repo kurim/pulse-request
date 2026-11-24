@@ -51,3 +51,64 @@ pub fn bundle_import(
     v.open_environments(&mut e);
     Ok(serde_json::json!({ "collection": c, "environments": e }))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pulse_core::{Auth, Item, KeyValue, Method, Request, VarKind};
+
+    fn sample() -> (Collection, Vec<Environment>) {
+        let mut r = Request::new("r", Method::Get, "http://x");
+        r.auth = Auth::Bearer {
+            token: "TOKEN-123".into(),
+        };
+        let mut c = Collection {
+            name: "c".into(),
+            items: vec![Item::Request(r)],
+            scope: Default::default(),
+        };
+        c.scope.auth = Auth::Basic {
+            username: "u".into(),
+            password: "PASSWORD-456".into(),
+        };
+        let var = |key: &str, value: &str, kind| KeyValue {
+            key: key.into(),
+            value: value.into(),
+            enabled: true,
+            description: String::new(),
+            kind,
+        };
+        let env = Environment {
+            name: "e".into(),
+            variables: vec![
+                var("s", "SECRET-789", VarKind::Secret),
+                var("t", "plain", VarKind::Text),
+            ],
+        };
+        (c, vec![env])
+    }
+
+    #[test]
+    fn export_without_password_leaks_no_credentials() {
+        let (c, e) = sample();
+        let out = bundle_export(c, e, None).unwrap().to_string();
+        for s in ["TOKEN-123", "PASSWORD-456", "SECRET-789"] {
+            assert!(!out.contains(s), "{s} leaked");
+        }
+        assert!(out.contains("plain"));
+    }
+
+    #[test]
+    fn export_with_password_round_trips() {
+        let (c, e) = sample();
+        let b = bundle_export(c.clone(), e.clone(), Some("pw".into())).unwrap();
+        let s = b.to_string();
+        for x in ["TOKEN-123", "PASSWORD-456", "SECRET-789"] {
+            assert!(!s.contains(x), "{x} in plain text");
+        }
+        assert!(bundle_import(b.clone(), "wrong".into()).is_err());
+        let back = bundle_import(b, "pw".into()).unwrap();
+        assert_eq!(back["collection"], serde_json::to_value(&c).unwrap());
+        assert_eq!(back["environments"], serde_json::to_value(&e).unwrap());
+    }
+}
