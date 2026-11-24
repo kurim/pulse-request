@@ -7,10 +7,20 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
-## [2026.11.33] - 2026-11-24
+## [2026.11.36] - 2026-11-24
 
 ### Changed
 - Internal: added automated tests that make sure shared `.pulse.json` bundles contain no passwords or tokens without an export password, and that password-protected bundles import back unchanged. No change in behavior.
+
+## [2026.11.34] - 2026-11-24
+
+### Fixed
+- Search bar in editors: the search field now has the same height as the buttons, and the close button sits vertically centered in the bar without the large round background.
+
+## [2026.11.32] - 2026-11-24
+
+### Changed
+- The search bar in editors now matches the app design: input and buttons have the same height and rounded corners, and the close button is centered with a proper icon.
 
 ## [2026.11.31] - 2026-11-24
 

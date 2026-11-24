@@ -49,14 +49,19 @@ button { @apply cursor-pointer; }
 .cm-panels input, .cm-panels button { background: #17121F !important; color: #E8DDEB; border: 1px solid #51405F; border-radius: 6px; padding: 1px 6px; }
 .cm-panels button:hover { background: #51405F !important; }
 .cm-panels label { color: #B09BB8; }
-/* search panel: bigger, controls vertically centered (CodeMirror pins the close button to the top by default) */
-.cm-panel.cm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 40px 8px 12px !important; font-size: 14px; }
+/* search panel: input and buttons share one height, close button is an MDI icon pinned to the vertical center */
+.cm-panel.cm-search { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 44px 8px 12px !important; font-size: 13px; }
 .cm-panel.cm-search br { display: none; }
-.cm-panel.cm-search input[type=text] { height: 30px; min-width: 200px; font-size: 14px; padding: 2px 8px; margin: 0; }
-.cm-panel.cm-search button[name] { height: 30px; padding: 2px 12px; font-size: 13px; margin: 0; }
-.cm-panel.cm-search label { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; }
+.cm-panel.cm-search input[type=text], .cm-panel.cm-search button[name] { box-sizing: border-box !important; height: 32px !important; margin: 0 !important; padding: 0 12px !important; font-size: 13px !important; line-height: 1 !important; border-radius: 12px !important; }
+.cm-panel.cm-search input[type=text] { min-width: 200px; }
+.cm-panel.cm-search input[type=text]:focus { outline: none; border-color: #796487; }
+.cm-panel.cm-search button[name]:not([name=close]) { background: #51405F !important; border-color: #796487; }
+.cm-panel.cm-search button[name]:not([name=close]):hover { background: #796487 !important; }
+.cm-panel.cm-search label { display: inline-flex; align-items: center; gap: 6px; margin: 0 4px 0 0; font-size: 13px; }
 .cm-panel.cm-search input[type=checkbox] { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: #9A86A6; }
-.cm-panel.cm-search button[name=close] { position: absolute; top: 50%; right: 10px; transform: translateY(-50%); width: 28px; height: 28px; padding: 0; font-size: 20px; line-height: 1; border: 0; background: transparent !important; }
+.cm-panel.cm-search button[name=close] { position: absolute !important; top: 50% !important; bottom: auto !important; right: 8px !important; transform: translateY(-50%); width: 32px !important; height: 32px !important; padding: 0 !important; font-size: 0 !important; border: 0 !important; border-radius: 8px !important; background: transparent !important; }
+/* MDI "close" glyph */
+.cm-panel.cm-search button[name=close]::after { content: ""; display: block; width: 18px; height: 18px; margin: auto; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .cm-panel.cm-search button[name=close]:hover { background: #51405F !important; }
 .cm-searchMatch { background: #79648766 !important; }
 .cm-searchMatch-selected { background: #B09BB8aa !important; }
