@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.32] - 2026-11-24
+
+### Changed
+- The search bar in editors now matches the app design: input and buttons have the same height and rounded corners, and the close button is centered with a proper icon.
+
 ## [2026.11.30] - 2026-11-23
 
 ### Changed
