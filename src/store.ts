@@ -44,7 +44,9 @@ export const applyProxy = () => proxyActive() && invoke("set_proxy", { url: prox
 const [savedTabs, saveTabs] = persisted<{ tabs: Path[]; selected: Path | null }>("pulse.tabs", { tabs: [], selected: null });
 export const [envName, setEnvNameRaw] = createSignal(localStorage.getItem("pulse.env") ?? "");
 /** In-app confirmation (native confirm() is unreliable in the Tauri webview). */
-export const [confirmReq, setConfirmReq] = createSignal<{ msg: string; ok: () => void; no?: () => void; label?: string } | null>(null);
+export const [confirmReq, setConfirmReq] = createSignal<{ msg: string; ok: (checked?: boolean) => void; no?: () => void; label?: string; check?: string } | null>(null);
+/** Environments for which the user ticked "don't ask again" for files outside the workspace folder. */
+export const [outsideOk, setOutsideOk] = persisted<string[]>("pulse.outsideOk", []);
 /** Password dialog for encrypted exports/imports; `ok` may throw to show the error and keep the dialog open. */
 export const [passReq, setPassReq] = createSignal<{ msg: string; repeat: boolean; ok: (pw: string) => Promise<void> } | null>(null);
 export const askPassword = (msg: string, repeat: boolean, ok: (pw: string) => Promise<void>) => setPassReq({ msg, repeat, ok });
@@ -508,7 +510,7 @@ export async function sendAt(p: Path | null, data: Record<string, string> = {}, 
       environment: JSON.parse(JSON.stringify(unwrap(env))),
       globals: clone(ws.environments.find((e) => e.name === GLOBALS)?.variables ?? []),
       scopes: clone(scopesFor(p)),
-      allowOutside,
+      allowOutside: allowOutside || outsideOk().includes(envName()),
     });
     // iteration values must not leak into the environment: put the real rows back
     for (const k of Object.keys(data)) { const o = base.find((x) => x.key === k && x.enabled); if (o) r.environment[k] = o.value; else delete r.environment[k]; }
@@ -518,11 +520,15 @@ export async function sendAt(p: Path | null, data: Record<string, string> = {}, 
     logEntry({ name: req.name, method: r.sent.method, url: r.sent.url, res: r });
     return (setReplies(k, { ok: r }), { ok: r });
   } catch (e) {
-    const m = /^OUTSIDE:(.*)$/s.exec(String(e)); // a file variable points outside the workspace folder
+    const m = /^OUTSIDE:(?:\\\\\?\\)?(.*)$/s.exec(String(e)); // a file variable points outside the workspace folder (drop Windows' \\?\ prefix)
     if (m) return new Promise((resolve) => setConfirmReq({
       msg: t(`Eine Datei-Variable liest „${m[1]}“ außerhalb des Workspace-Ordners und sendet den Inhalt an den Server. Trotzdem senden?`, `A file variable reads "${m[1]}" outside the workspace folder and sends its content to the server. Send anyway?`),
       label: t("Senden", "Send"),
-      ok: () => resolve(sendAt(p, data, true)),
+      check: envName() ? t(`Nicht mehr fragen (Umgebung „${envName()}“)`, `Don't ask again (environment "${envName()}")`) : t("Nicht mehr fragen (ohne Umgebung)", "Don't ask again (no environment)"),
+      ok: (remember) => {
+        if (remember) setOutsideOk([...outsideOk(), envName()]);
+        resolve(sendAt(p, data, true));
+      },
       no: () => resolve({ error: t("Abgebrochen", "Cancelled") }),
     }));
     logEntry({ name: req.name, method: req.method, url: req.url, error: String(e) });
