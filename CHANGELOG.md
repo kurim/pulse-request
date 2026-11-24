@@ -7,6 +7,12 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.35] - 2026-11-24
+
+### Changed
+- Search bar in editors: the search field is now as tall as the buttons (it was too small before), and the buttons use the same style as the Send button.
+- The search bar is translated into German when the app language is German.
+
 ## [2026.11.34] - 2026-11-24
 
 ### Fixed

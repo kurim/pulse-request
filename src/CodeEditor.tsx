@@ -6,6 +6,7 @@ import { closeBrackets, closeBracketsKeymap, autocompletion, type CompletionCont
 import { json } from "@codemirror/lang-json";
 import { javascript } from "@codemirror/lang-javascript";
 import { setVar, varInfo } from "./store";
+import { lang as uiLang } from "./i18n";
 import { search, searchKeymap } from "@codemirror/search";
 import { oneDark } from "@codemirror/theme-one-dark";
 
@@ -175,6 +176,9 @@ interface Props {
   lineNumbers?: boolean;
 }
 
+// shortcut: search panel language is fixed when the editor mounts, a language switch applies to editors opened afterwards
+const DE_SEARCH = { Find: "Suchen", Replace: "Ersetzen", next: "Weiter", previous: "Zurück", all: "Alle", "match case": "Groß/Klein", regexp: "Regex", "by word": "Ganzes Wort", replace: "Ersetzen", "replace all": "Alle ersetzen", close: "Schließen" };
+
 export default function CodeEditor(p: Props) {
   let host!: HTMLDivElement;
   let view: EditorView;
@@ -184,7 +188,7 @@ export default function CodeEditor(p: Props) {
     const ext: Extension[] = [
       oneDark, history(), lang.of(langExt(p.lang ?? "text")), ...(p.lang === "js" ? [apiHover(), autocompletion({ override: [apiComplete] })] : []),
       ...(p.readOnly ? [] : [closeBrackets()]),
-      ...(p.singleLine ? [] : [search({ top: true })]),
+      ...(p.singleLine ? [] : [search({ top: true }), ...(uiLang() === "de" ? [EditorState.phrases.of(DE_SEARCH)] : [])]),
       keymap.of([
         ...(p.singleLine ? [] : searchKeymap),
         ...(p.singleLine ? [{ key: "Enter", run: () => (p.onEnter?.(), true) }] : []),
