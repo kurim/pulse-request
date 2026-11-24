@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.34] - 2026-11-24
+
+### Fixed
+- Search bar in editors: the search field now has the same height as the buttons, and the close button sits vertically centered in the bar without the large round background.
+
 ## [2026.11.32] - 2026-11-24
 
 ### Changed
