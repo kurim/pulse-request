@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.36] - 2026-11-25
+
+### Fixed
+- HTTPS requests now trust the certificates in the Windows certificate store, so company or antivirus root CAs (e.g. "UnknownIssuer" errors) work like in the browser.
+
 ## [2026.11.35] - 2026-11-25
 
 ### Changed
