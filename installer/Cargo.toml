@@ -1,0 +1,18 @@
+[package]
+name = "pulse-setup"
+description = "PulseRequest installer (per-user, no admin)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+build = "build.rs"
+
+[dependencies]
+eframe = { version = "0.33", default-features = false, features = ["wgpu", "default_fonts"] }
+flate2 = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"
+
+[build-dependencies]
+flate2 = "1"
+embed-resource = "3"

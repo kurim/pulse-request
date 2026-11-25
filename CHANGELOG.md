@@ -7,6 +7,12 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.36] - 2026-11-25
+
+### Changed
+- New installer: PulseRequest now ships its own small setup program (modern window in the app colors) instead of the NSIS installer. It installs for your user only, without administrator rights, adds a Start menu entry and shows up in the Windows app list for uninstalling. Missing WebView2 is downloaded automatically.
+- An existing installation is replaced automatically on the first update or setup run; your collections and settings are kept. In-app updates keep working and are still signature-checked.
+
 ## [2026.11.35] - 2026-11-25
 
 ### Changed

@@ -48,8 +48,8 @@ jobs:
 
           | Datei | Plattform | Hinweis |
           |---|---|---|
-          | ``PulseRequest-$tagName-win-x64-setup.exe`` | Windows 10/11, Intel/AMD (x64) | Installer (NSIS), WebView2 wird bei Bedarf nachgeladen |
-          | ``PulseRequest-$tagName-win-arm64-setup.exe`` | Windows 11 on ARM (z. B. Snapdragon) | Installer (NSIS), WebView2 wird bei Bedarf nachgeladen |
+          | ``PulseRequest-$tagName-win-x64-setup.exe`` | Windows 10/11, Intel/AMD (x64) | Installer, ohne Admin-Rechte, WebView2 wird bei Bedarf nachgeladen |
+          | ``PulseRequest-$tagName-win-arm64-setup.exe`` | Windows 11 on ARM (z. B. Snapdragon) | Installer, ohne Admin-Rechte, WebView2 wird bei Bedarf nachgeladen |
           | ``PulseRequest-$tagName-win-x64-portable.zip`` | Windows 10/11, Intel/AMD (x64) | Portable, nur die .exe, keine Installation (WebView2 muss vorhanden sein) |
           | ``PulseRequest-$tagName-win-arm64-portable.zip`` | Windows 11 on ARM (z. B. Snapdragon) | Portable, nur die .exe, keine Installation (WebView2 muss vorhanden sein) |
 
@@ -61,12 +61,15 @@ jobs:
           $body = ($body -split "`n" | ForEach-Object { $_ -replace '^          ', '' }) -join "`n"
           Set-Content -Path release-notes.md -Value $body -Encoding utf8
 
+      # App (ohne Bundler) + eigener Installer (crates installer/), Payload = die gebaute pulse-request.exe
       - name: Build x64
-        run: npx tauri build --config src-tauri/tauri.updater.json --target x86_64-pc-windows-msvc
+        shell: pwsh
+        run: ./scripts/build-setup.ps1 -Target x86_64-pc-windows-msvc
 
       # ARM64 braucht clang + libclang (rquickjs/bindgen, ring)
       - name: Build ARM64
-        run: npx tauri build --config src-tauri/tauri.updater.json --target aarch64-pc-windows-msvc
+        shell: pwsh
+        run: ./scripts/build-setup.ps1 -Target aarch64-pc-windows-msvc
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
 
@@ -77,10 +80,12 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           $platforms = [ordered]@{}
           foreach ($p in @(@("x86_64-pc-windows-msvc","x64"), @("aarch64-pc-windows-msvc","arm64"))) {
-            $f = Get-ChildItem "target/$($p[0])/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
-            if (-not $f) { throw "Kein Installer fuer $($p[0])" }
-            Copy-Item $f.FullName "dist/PulseRequest-$t-win-$($p[1])-setup.exe"
-            $sig = (Get-Content "$($f.FullName).sig" -Raw).Trim()
+            $setup = "dist/PulseRequest-$t-win-$($p[1])-setup.exe"
+            Copy-Item "target/$($p[0])/release/pulse-setup.exe" $setup
+            # Der Updater prueft diese Signatur, bevor er das Setup startet
+            npx tauri signer sign $setup
+            if ($LASTEXITCODE -ne 0) { throw "Signieren fehlgeschlagen: $setup" }
+            $sig = (Get-Content "$setup.sig" -Raw).Trim()
             $key = if ($p[1] -eq "x64") { "windows-x86_64" } else { "windows-aarch64" }
             $platforms[$key] = @{ signature = $sig; url = "https://github.com/${{ github.repository }}/releases/download/$t/PulseRequest-$t-win-$($p[1])-setup.exe" }
             Compress-Archive "target/$($p[0])/release/pulse-request.exe" "dist/PulseRequest-$t-win-$($p[1])-portable.zip"

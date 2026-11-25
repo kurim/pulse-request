@@ -33,11 +33,10 @@ if ($builds | Where-Object { $_.Key -eq "arm64" }) { Find-Clang }
 
 foreach ($b in $builds) {
   $env:CARGO_TARGET_DIR = Join-Path (Get-Location) "target\$($b.Dir)"
-  npx tauri build --target $b.Target
-  if ($LASTEXITCODE -ne 0) { throw "Build $($b.Target) fehlgeschlagen" }
+  & "$PSScriptRoot\build-setup.ps1" -Target $b.Target
   $out = $env:CARGO_TARGET_DIR
   $rel = "$out\$($b.Target)\release"
   Copy-Item "$rel\pulse-request.exe" "$out\PulseRequest_$($version)_$($b.Arch).exe" -Force
-  Copy-Item "$rel\bundle\nsis\*-setup.exe" $out -Force
+  Copy-Item "$rel\pulse-setup.exe" "$out\PulseRequest_$($version)_$($b.Arch)-setup.exe" -Force
   Write-Host "OK: $out"
 }
