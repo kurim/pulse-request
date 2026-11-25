@@ -1,8 +1,11 @@
 [workspace]
 resolver = "2"
-members = ["src-tauri", "crates/pulse-core", "crates/pulse-script"]
+members = ["installer", "src-tauri", "crates/pulse-core", "crates/pulse-script"]
 
 [workspace.package]
-version = "2026.11.36"
+version = "2026.11.37"
 edition = "2021"
 license = "MIT"
+
+[profile.release.package.pulse-setup]
+opt-level = "s"
