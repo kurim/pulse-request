@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.35] - 2026-11-25
+
+### Changed
+- Network errors now show the full cause (e.g. DNS, TLS/certificate, connection refused, proxy, timeout) plus a short hint, instead of only "error sending request for url".
+
 ## [2026.11.34] - 2026-11-24
 
 ### Fixed
