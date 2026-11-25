@@ -26,42 +26,55 @@ struct App {
 }
 
 pub fn run(uninstall: bool) {
-    let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([480.0, 360.0])
-            .with_resizable(false)
-            .with_maximize_button(false)
-            .with_title(if uninstall {
-                "PulseRequest deinstallieren"
-            } else {
-                "PulseRequest einrichten"
+    // wgpu (DX12) first; some machines (e.g. ARM64 without GPU driver) only manage OpenGL or fail entirely.
+    let mut errors = Vec::new();
+    for renderer in [eframe::Renderer::Wgpu, eframe::Renderer::Glow] {
+        let opts = eframe::NativeOptions {
+            renderer,
+            viewport: egui::ViewportBuilder::default()
+                .with_inner_size([480.0, 360.0])
+                .with_resizable(false)
+                .with_maximize_button(false)
+                .with_title(if uninstall {
+                    "PulseRequest deinstallieren"
+                } else {
+                    "PulseRequest einrichten"
+                }),
+            ..Default::default()
+        };
+        let r = eframe::run_native(
+            "PulseRequest Setup",
+            opts,
+            Box::new(move |cc| {
+                let mut v = egui::Visuals::dark();
+                v.panel_fill = BG;
+                v.window_fill = BG;
+                v.override_text_color = Some(TEXT);
+                v.selection.bg_fill = ACCENT;
+                v.widgets.inactive.weak_bg_fill = PANEL;
+                v.widgets.hovered.weak_bg_fill = ACCENT;
+                v.widgets.active.weak_bg_fill = ACCENT;
+                cc.egui_ctx.set_visuals(v);
+                Ok(Box::new(App {
+                    uninstall,
+                    started: false,
+                    desktop: true,
+                    launch: true,
+                    purge: false,
+                    old_version: install::installed_version(),
+                    work: Arc::default(),
+                }))
             }),
-        ..Default::default()
-    };
-    let _ = eframe::run_native(
-        "PulseRequest Setup",
-        opts,
-        Box::new(move |cc| {
-            let mut v = egui::Visuals::dark();
-            v.panel_fill = BG;
-            v.window_fill = BG;
-            v.override_text_color = Some(TEXT);
-            v.selection.bg_fill = ACCENT;
-            v.widgets.inactive.weak_bg_fill = PANEL;
-            v.widgets.hovered.weak_bg_fill = ACCENT;
-            v.widgets.active.weak_bg_fill = ACCENT;
-            cc.egui_ctx.set_visuals(v);
-            Ok(Box::new(App {
-                uninstall,
-                started: false,
-                desktop: true,
-                launch: true,
-                purge: false,
-                old_version: install::installed_version(),
-                work: Arc::default(),
-            }))
-        }),
-    );
+        );
+        match r {
+            Ok(()) => return,
+            Err(e) => errors.push(format!("{renderer:?}: {e}")),
+        }
+    }
+    crate::fail(&format!(
+        "Das Setup-Fenster konnte nicht geöffnet werden.\n\n{}\n\nSilent-Installation: PulseRequest-Setup.exe /S",
+        errors.join("\n")
+    ));
 }
 
 impl App {
