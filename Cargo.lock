@@ -1940,10 +1940,10 @@ dependencies = [
  "hyper",
  "hyper-util",
  "rustls",
+ "rustls-native-certs",
  "tokio",
  "tokio-rustls",
  "tower-service",
- "webpki-roots",
 ]
 
 [[package]]
@@ -3691,7 +3691,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-core"
-version = "2026.11.36"
+version = "2026.11.37"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -3709,7 +3709,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-request"
-version = "2026.11.36"
+version = "2026.11.37"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -3729,7 +3729,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-script"
-version = "2026.11.36"
+version = "2026.11.37"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.3.4",
@@ -3745,7 +3745,7 @@ dependencies = [
 
 [[package]]
 name = "pulse-setup"
-version = "2026.11.36"
+version = "2026.11.37"
 dependencies = [
  "eframe",
  "embed-resource",
@@ -4045,6 +4045,7 @@ dependencies = [
  "pin-project-lite",
  "quinn",
  "rustls",
+ "rustls-native-certs",
  "rustls-pki-types",
  "serde",
  "serde_json",
@@ -4059,7 +4060,6 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
- "webpki-roots",
 ]
 
 [[package]]
@@ -6272,15 +6272,6 @@ name = "webpki-root-certs"
 version = "1.0.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "293198dcebfb821155b5092ab94b5a82ff180eddd7241df3bd6e66a4ffd1a585"
-dependencies = [
- "rustls-pki-types",
-]
-
-[[package]]
-name = "webpki-roots"
-version = "1.0.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f5f280bbb2b287bc8e7de7e3852945a0ff50d1bbcb5ed42b6c7a568c546df171"
 dependencies = [
  "rustls-pki-types",
 ]
