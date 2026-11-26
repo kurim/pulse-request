@@ -36,6 +36,12 @@ pub fn run(uninstall: bool) {
             viewport: egui::ViewportBuilder::default()
                 .with_inner_size([480.0, 360.0])
                 .with_resizable(false)
+                .with_icon(
+                    eframe::icon_data::from_png_bytes(include_bytes!(
+                        "../../src-tauri/icons/128x128.png"
+                    ))
+                    .unwrap_or_default(),
+                )
                 .with_maximize_button(false)
                 .with_title(if uninstall {
                     "PulseRequest deinstallieren"
@@ -54,6 +60,14 @@ pub fn run(uninstall: bool) {
                     v.panel_fill = BG;
                     v.window_fill = BG;
                     v.override_text_color = Some(TEXT);
+                    for w in [
+                        &mut v.widgets.noninteractive,
+                        &mut v.widgets.inactive,
+                        &mut v.widgets.hovered,
+                        &mut v.widgets.active,
+                    ] {
+                        w.fg_stroke.color = TEXT;
+                    }
                     v.selection.bg_fill = ACCENT;
                     v.widgets.inactive.weak_bg_fill = PANEL;
                     v.widgets.hovered.weak_bg_fill = ACCENT;
@@ -167,9 +181,12 @@ impl eframe::App for App {
 impl App {
     fn welcome(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if self.uninstall {
-            ui.label("PulseRequest wird von diesem Computer entfernt. Deine Collections bleiben erhalten, wenn du die Daten nicht mitlöschst.");
+            ui.label(RichText::new("PulseRequest wird von diesem Computer entfernt. Deine Collections bleiben erhalten, wenn du die Daten nicht mitlöschst.").color(TEXT));
             ui.add_space(12.0);
-            ui.checkbox(&mut self.purge, "Einstellungen und Daten ebenfalls löschen");
+            ui.checkbox(
+                &mut self.purge,
+                RichText::new("Einstellungen und Daten ebenfalls löschen").color(TEXT),
+            );
         } else {
             let msg = match &self.old_version {
                 Some(v) => format!(
@@ -177,15 +194,21 @@ impl App {
                 ),
                 None => "Installiert PulseRequest nur für dich, ohne Administratorrechte.".into(),
             };
-            ui.label(msg);
+            ui.label(RichText::new(msg).color(TEXT));
             ui.label(
                 RichText::new(install::install_dir().display().to_string())
                     .color(SOFT)
                     .small(),
             );
             ui.add_space(12.0);
-            ui.checkbox(&mut self.desktop, "Verknüpfung auf dem Desktop");
-            ui.checkbox(&mut self.launch, "PulseRequest danach starten");
+            ui.checkbox(
+                &mut self.desktop,
+                RichText::new("Verknüpfung auf dem Desktop").color(TEXT),
+            );
+            ui.checkbox(
+                &mut self.launch,
+                RichText::new("PulseRequest danach starten").color(TEXT),
+            );
         }
         self.footer(
             ui,

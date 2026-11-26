@@ -7,6 +7,12 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.39] - 2026-11-26
+
+### Fixed
+- Setup: text and checkboxes were too dark; they now use the light app color. The setup window shows the PulseRequest icon instead of a generic one.
+- Setup: copying the app files is retried for a few seconds when the folder is still locked (e.g. right after removing an old NSIS installation), which could make the first attempt fail.
+
 ## [2026.11.38] - 2026-11-26
 
 ### Fixed
