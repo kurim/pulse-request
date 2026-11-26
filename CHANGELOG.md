@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.11.38] - 2026-11-26
+
+### Fixed
+- Setup: the setup window crashed right at startup ("No wgpu backend feature ... was enabled") because the graphics backend was missing in the build. It is included now. If the window still cannot open, the setup tries a second graphics mode and otherwise shows an error message instead of closing silently.
+
 ## [2026.11.37] - 2026-11-25
 
 ### Changed
