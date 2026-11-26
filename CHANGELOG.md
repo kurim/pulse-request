@@ -7,12 +7,25 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
-## [2026.11.35] - 2026-11-24
+## [2026.11.37] - 2026-11-25
 
 ### Changed
+- New installer: PulseRequest now ships its own small setup program (modern window in the app colors) instead of the NSIS installer. It installs for your user only, without administrator rights, adds a Start menu entry and shows up in the Windows app list for uninstalling. Missing WebView2 is downloaded automatically.
+- An existing installation is replaced automatically on the first update or setup run; your collections and settings are kept. In-app updates keep working and are still signature-checked.
+
+## [2026.11.36] - 2026-11-25
+
+### Fixed
+- HTTPS requests now trust the certificates in the Windows certificate store, so company or antivirus root CAs (e.g. "UnknownIssuer" errors) work like in the browser.
+- Internal: added automated tests that make sure shared `.pulse.json` bundles contain no passwords or tokens without an export password, and that password-protected bundles import back unchanged. No change in behavior.
+ 
+## [2026.11.35] - 2026-11-25
+
+### Changed
+- Network errors now show the full cause (e.g. DNS, TLS/certificate, connection refused, proxy, timeout) plus a short hint, instead of only "error sending request for url".
 - Search bar in editors: the search field is now as tall as the buttons (it was too small before), and the buttons use the same style as the Send button.
 - The search bar is translated into German when the app language is German.
-
+- 
 ## [2026.11.34] - 2026-11-24
 
 ### Fixed
