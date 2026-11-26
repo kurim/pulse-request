@@ -18,12 +18,14 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 ### Fixed
 - HTTPS requests now trust the certificates in the Windows certificate store, so company or antivirus root CAs (e.g. "UnknownIssuer" errors) work like in the browser.
 - Internal: added automated tests that make sure shared `.pulse.json` bundles contain no passwords or tokens without an export password, and that password-protected bundles import back unchanged. No change in behavior.
-- 
+ 
 ## [2026.11.35] - 2026-11-25
 
 ### Changed
 - Network errors now show the full cause (e.g. DNS, TLS/certificate, connection refused, proxy, timeout) plus a short hint, instead of only "error sending request for url".
-
+- Search bar in editors: the search field is now as tall as the buttons (it was too small before), and the buttons use the same style as the Send button.
+- The search bar is translated into German when the app language is German.
+- 
 ## [2026.11.34] - 2026-11-24
 
 ### Fixed
