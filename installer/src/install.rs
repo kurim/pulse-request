@@ -151,7 +151,7 @@ pub fn install(o: &Options, progress: Progress) -> Result<(), String> {
 
     progress(0.15, "Dateien entpacken …");
     let bytes = unpack()?;
-    fs::create_dir_all(&dir).map_err(|e| format!("Ordner {}: {e}", dir.display()))?;
+    retry(|| fs::create_dir_all(&dir)).map_err(|e| format!("Ordner {}: {e}", dir.display()))?;
 
     progress(0.4, "PulseRequest kopieren …");
     // A running exe can be renamed but not overwritten (the app is still closing during an update).
@@ -161,7 +161,8 @@ pub fn install(o: &Options, progress: Progress) -> Result<(), String> {
         retry(|| fs::rename(&exe, &old))
             .map_err(|e| format!("Alte {EXE} lässt sich nicht ersetzen: {e}"))?;
     }
-    fs::write(&exe, bytes).map_err(|e| format!("{}: {e}", exe.display()))?;
+    // the NSIS uninstaller or the closing app may still hold the folder for a moment
+    retry(|| fs::write(&exe, &bytes)).map_err(|e| format!("{}: {e}", exe.display()))?;
     let _ = fs::remove_file(&old);
 
     progress(0.6, "Deinstallationsprogramm anlegen …");
