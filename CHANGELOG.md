@@ -17,7 +17,8 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ### Fixed
 - HTTPS requests now trust the certificates in the Windows certificate store, so company or antivirus root CAs (e.g. "UnknownIssuer" errors) work like in the browser.
-
+- Internal: added automated tests that make sure shared `.pulse.json` bundles contain no passwords or tokens without an export password, and that password-protected bundles import back unchanged. No change in behavior.
+- 
 ## [2026.11.35] - 2026-11-25
 
 ### Changed
