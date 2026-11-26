@@ -9,6 +9,8 @@ build = "build.rs"
 [dependencies]
 eframe = { version = "0.33", default-features = false, features = ["wgpu", "glow", "default_fonts"] }
 flate2 = "1"
+# eframe pulls wgpu without default features: pick the Windows backend explicitly
+wgpu = { version = "27", default-features = false, features = ["dx12"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"

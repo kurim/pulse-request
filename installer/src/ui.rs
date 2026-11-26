@@ -28,6 +28,8 @@ struct App {
 pub fn run(uninstall: bool) {
     // wgpu (DX12) first; some machines (e.g. ARM64 without GPU driver) only manage OpenGL or fail entirely.
     let mut errors = Vec::new();
+    // the default hook would pop up the global error box before the fallback gets its turn
+    std::panic::set_hook(Box::new(|_| {}));
     for renderer in [eframe::Renderer::Wgpu, eframe::Renderer::Glow] {
         let opts = eframe::NativeOptions {
             renderer,
@@ -42,33 +44,37 @@ pub fn run(uninstall: bool) {
                 }),
             ..Default::default()
         };
-        let r = eframe::run_native(
-            "PulseRequest Setup",
-            opts,
-            Box::new(move |cc| {
-                let mut v = egui::Visuals::dark();
-                v.panel_fill = BG;
-                v.window_fill = BG;
-                v.override_text_color = Some(TEXT);
-                v.selection.bg_fill = ACCENT;
-                v.widgets.inactive.weak_bg_fill = PANEL;
-                v.widgets.hovered.weak_bg_fill = ACCENT;
-                v.widgets.active.weak_bg_fill = ACCENT;
-                cc.egui_ctx.set_visuals(v);
-                Ok(Box::new(App {
-                    uninstall,
-                    started: false,
-                    desktop: true,
-                    launch: true,
-                    purge: false,
-                    old_version: install::installed_version(),
-                    work: Arc::default(),
-                }))
-            }),
-        );
+        // a failing backend can panic instead of returning Err
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            eframe::run_native(
+                "PulseRequest Setup",
+                opts,
+                Box::new(move |cc| {
+                    let mut v = egui::Visuals::dark();
+                    v.panel_fill = BG;
+                    v.window_fill = BG;
+                    v.override_text_color = Some(TEXT);
+                    v.selection.bg_fill = ACCENT;
+                    v.widgets.inactive.weak_bg_fill = PANEL;
+                    v.widgets.hovered.weak_bg_fill = ACCENT;
+                    v.widgets.active.weak_bg_fill = ACCENT;
+                    cc.egui_ctx.set_visuals(v);
+                    Ok(Box::new(App {
+                        uninstall,
+                        started: false,
+                        desktop: true,
+                        launch: true,
+                        purge: false,
+                        old_version: install::installed_version(),
+                        work: Arc::default(),
+                    }))
+                }),
+            )
+        }));
         match r {
-            Ok(()) => return,
-            Err(e) => errors.push(format!("{renderer:?}: {e}")),
+            Ok(Ok(())) => return,
+            Ok(Err(e)) => errors.push(format!("{renderer:?}: {e}")),
+            Err(p) => errors.push(format!("{renderer:?}: {}", panic_text(&p))),
         }
     }
     crate::fail(&format!(
@@ -212,4 +218,11 @@ impl App {
             }
         });
     }
+}
+
+fn panic_text(p: &Box<dyn std::any::Any + Send>) -> String {
+    p.downcast_ref::<String>()
+        .cloned()
+        .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+        .unwrap_or_else(|| "unbekannter Fehler".into())
 }
