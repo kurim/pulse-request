@@ -1,7 +1,7 @@
 {
   "name": "pulse-request-ui",
   "private": true,
-  "version": "2026.11.39",
+  "version": "2026.11.40",
   "type": "module",
   "scripts": {
     "dev": "vite",
