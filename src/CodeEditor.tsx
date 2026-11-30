@@ -210,8 +210,14 @@ export default function CodeEditor(p: Props) {
   // External value changes (switching request, response arrives).
   createEffect(() => {
     const v = p.value;
-    if (view && v !== view.state.doc.toString())
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } });
+    const cur = view?.state.doc.toString();
+    if (view && v !== cur) {
+      // Replace only the differing middle so the caret/selection stays put (a full replace jumps it to the start).
+      let a = 0, b = cur.length, c = v.length;
+      while (a < b && a < c && cur[a] === v[a]) a++;
+      while (b > a && c > a && cur[b - 1] === v[c - 1]) { b--; c--; }
+      view.dispatch({ changes: { from: a, to: b, insert: v.slice(a, c) } });
+    }
   });
   createEffect(() => {
     const l = p.lang ?? "text";
