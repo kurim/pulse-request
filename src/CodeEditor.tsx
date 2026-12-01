@@ -1,4 +1,4 @@
-import { onCleanup, onMount, createEffect } from "solid-js";
+import { onCleanup, onMount, createEffect, batch } from "solid-js";
 import { EditorState, Compartment, type Extension } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, placeholder, Decoration, hoverTooltip, MatchDecorator, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
@@ -194,7 +194,7 @@ export default function CodeEditor(p: Props) {
         ...(p.singleLine ? [{ key: "Enter", run: () => (p.onEnter?.(), true) }] : []),
         ...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap,
       ]),
-      EditorView.updateListener.of((u) => u.docChanged && p.onChange?.(u.state.doc.toString())),
+      EditorView.updateListener.of((u) => u.docChanged && batch(() => p.onChange?.(u.state.doc.toString()))),
       EditorState.readOnly.of(!!p.readOnly),
       EditorView.editable.of(!p.readOnly),
     ];
