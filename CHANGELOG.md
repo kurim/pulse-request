@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.12.4] - 2026-12-01
+
+### Fixed
+- Fixed the build failing with a Tauri version mismatch: the frontend Tauri packages are now on the same version (2.13) as the Rust side.
+
 ## [2026.12.3] - 2026-12-01
 
 ### Security
