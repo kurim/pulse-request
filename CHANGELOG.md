@@ -7,7 +7,7 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
-## [2026.11.40] - 2026-11-30
+## [2026.12.0] - 2026-12-01
 
 ### Fixed
 - Typing in the middle of the URL (or any other editor field) no longer makes the cursor jump to the start after the first character.
