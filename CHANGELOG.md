@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-01
+
+### Fixed
+- Typing in the URL field (and other editor fields) now writes left to right again; the previous fix made new characters appear to the left of the cursor.
+
 ## [2026.12.0] - 2026-12-01
 
 ### Fixed
