@@ -50,9 +50,17 @@ fn http_detail(e: &reqwest::Error) -> String {
     }
     let hint = if e.is_timeout() {
         "Timeout: server did not answer in time."
-    } else if chain.contains("certificate") || chain.contains("tls") || chain.contains("ssl") || chain.contains("handshake") {
+    } else if chain.contains("certificate")
+        || chain.contains("tls")
+        || chain.contains("ssl")
+        || chain.contains("handshake")
+    {
         "TLS/certificate problem: a corporate proxy or antivirus may re-sign HTTPS with its own CA that is not trusted."
-    } else if chain.contains("dns") || chain.contains("resolve") || chain.contains("no such host") || chain.contains("os error 11001") {
+    } else if chain.contains("dns")
+        || chain.contains("resolve")
+        || chain.contains("no such host")
+        || chain.contains("os error 11001")
+    {
         "DNS: host name could not be resolved. Check the URL and your network."
     } else if chain.contains("refused") || chain.contains("10061") {
         "Connection refused: nothing is listening on that host/port."
