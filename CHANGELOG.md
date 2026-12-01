@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.12.3] - 2026-12-01
+
+### Security
+- Updated Tauri and its Linux GUI libraries (glib 0.18 → 0.22), which fixes the glib `VariantStrIter` soundness advisory (Dependabot alert #1). Windows builds were not affected.
+
 ## [2026.12.2] - 2026-12-01
 
 ### Changed
