@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.12.2] - 2026-12-01
+
+### Changed
+- Faster automated checks: lint, tests and the frontend check now run in parallel, outdated runs are cancelled on new pushes, and documentation-only changes skip the build.
+
 ## [2026.12.1] - 2026-12-01
 
 ### Fixed
