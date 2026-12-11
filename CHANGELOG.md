@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.12.5] - 2026-12-11
+
+### Fixed
+- `{{variables}}` in the value fields of Params, Headers and Body tables are now highlighted (green = defined, red = unknown) and show their current value on hover, just like in the URL bar.
+
 ## [2026.12.4] - 2026-12-01
 
 ### Fixed
