@@ -107,10 +107,10 @@ export default function RequestPanel() {
       <div class="flex-1 min-h-0 overflow-auto">
         <Switch>
           <Match when={tab() === "Params"}>
-            <KvTable description rows={req().params} onChange={(rows) => updateRequest((r) => (r.params = rows))} />
+            <KvTable vars description rows={req().params} onChange={(rows) => updateRequest((r) => (r.params = rows))} />
           </Match>
           <Match when={tab() === "Headers"}>
-            <KvTable suggestHeaders description rows={req().headers} onChange={(rows) => updateRequest((r) => (r.headers = rows))} />
+            <KvTable vars suggestHeaders description rows={req().headers} onChange={(rows) => updateRequest((r) => (r.headers = rows))} />
             <DefaultHeaders />
           </Match>
           <Match when={tab() === "Auth"}><AuthTab /></Match>
@@ -261,10 +261,10 @@ function BodyTab() {
         <Switch>
           <Match when={body().type === "none"}><p class="p-3 text-zinc-500">{t("Dieser Request hat keinen Body.", "This request has no body.")}</p></Match>
           <Match when={body().type === "url_encoded"}>
-            <KvTable rows={b().fields} onChange={(fields) => set({ type: "url_encoded", fields })} />
+            <KvTable vars rows={b().fields} onChange={(fields) => set({ type: "url_encoded", fields })} />
           </Match>
           <Match when={body().type === "form_data"}>
-            <KvTable kinds noSecret
+            <KvTable vars kinds noSecret
               rows={b().fields.map((f: any) => ({ key: f.key, value: f.value.value, enabled: f.enabled, kind: f.value.type }))}
               onChange={(rows) => set({ type: "form_data", fields: rows.map((r) => ({ key: r.key, enabled: r.enabled, value: { type: r.kind === "file" ? "file" : "text", value: r.value } })) })} />
             <p class="px-3 py-2 text-xs text-zinc-500">{t("Typ „Datei“: Pfad zur Datei (Variablen wie {{dir}} möglich), wird als multipart-Teil hochgeladen.", "Type “File”: path to the file (variables like {{dir}} allowed), uploaded as a multipart part.")}</p>

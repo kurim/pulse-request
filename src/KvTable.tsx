@@ -1,4 +1,6 @@
-import { Index } from "solid-js";
+import { Index, Show } from "solid-js";
+import CodeEditor from "./CodeEditor";
+import { knownVars } from "./store";
 import Select from "./Select";
 import { Ico, P } from "./icons";
 import { t } from "./i18n";
@@ -16,6 +18,8 @@ export default function KvTable(p: {
   kinds?: boolean;
   /** With `kinds`: offer only Text / Datei (form-data), no secrets. */
   noSecret?: boolean;
+  /** Highlight {{variables}} in values (hover shows the resolved value). */
+  vars?: boolean;
 }) {
   const set = (i: number, patch: Partial<KeyValue>) => {
     const rows = p.rows.map((r) => ({ ...r }));
@@ -39,9 +43,14 @@ export default function KvTable(p: {
             <input class={cell + " mono text-[12.5px]"} list={p.suggestHeaders ? "hdrs" : undefined} value={r()?.key ?? ""} placeholder={r() ? "" : "Key"}
               onInput={(e) => set(i, { key: e.currentTarget.value })} />
             <div class="flex min-w-0">
-              <input class={cell + " flex-1 min-w-0 mono text-[12.5px]"} type={r()?.kind === "secret" ? "password" : "text"} autocomplete="off"
-                value={r()?.value ?? ""} placeholder={r()?.kind === "file" ? t("Pfad zur Datei (z. B. C:\\tmp\\key.pem)", "File path (e.g. C:\\tmp\\key.pem)") : r() ? "" : "Value"}
-                onInput={(e) => set(i, { value: e.currentTarget.value })} />
+              <Show when={p.vars && (!r() || !r()!.kind || r()!.kind === "text")} fallback={
+                <input class={cell + " flex-1 min-w-0 mono text-[12.5px]"} type={r()?.kind === "secret" ? "password" : "text"} autocomplete="off"
+                  value={r()?.value ?? ""} placeholder={r()?.kind === "file" ? t("Pfad zur Datei (z. B. C:\\tmp\\key.pem)", "File path (e.g. C:\\tmp\\key.pem)") : r() ? "" : "Value"}
+                  onInput={(e) => set(i, { value: e.currentTarget.value })} />}>
+                <div class="flex-1 min-w-0 h-full flex items-center [&>div]:!h-auto [&_.cm-editor]:!h-auto">
+                  <CodeEditor singleLine value={r()?.value ?? ""} vars={knownVars} placeholder={r() ? "" : "Value"} onChange={(v) => set(i, { value: v })} />
+                </div>
+              </Show>
               {r()?.kind === "file" && <button class="px-2 text-mute hover:text-white" title={t("Datei auswählen", "Choose file")}
                 onClick={async () => { const f = await invoke<string | null>("pick_file"); if (f) set(i, { value: f }); }}>…</button>}
             </div>
