@@ -7,6 +7,11 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.12.6] - 2026-12-14
+
+### Fixed
+- `{{variables}}` in the raw/JSON body and in GraphQL query and variables are now highlighted (green = defined, red = unknown) and show their value on hover, like in the URL bar. They were already substituted when sending.
+
 ## [2026.12.5] - 2026-12-11
 
 ### Fixed
