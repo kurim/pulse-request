@@ -8,7 +8,7 @@ use rsa::{
     pkcs1v15::SigningKey,
     pkcs8::DecodePrivateKey,
     signature::{SignatureEncoding, Signer},
-    RsaPrivateKey,
+    PrivateKey,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -163,8 +163,8 @@ fn rsa_sign(pem: &str, data: &str) -> Result<String, String> {
         wrapped.join("\n")
     );
     let pem = pem.as_str();
-    let key = RsaPrivateKey::from_pkcs8_pem(pem)
-        .or_else(|_| RsaPrivateKey::from_pkcs1_pem(pem))
+    let key = PrivateKey::from_pkcs8_pem(pem)
+        .or_else(|_| PrivateKey::from_pkcs1_pem(pem))
         .map_err(|e| format!("invalid RSA private key (PKCS#8 or PKCS#1 PEM expected): {e}"))?;
     let sig = SigningKey::<Sha256>::new(key).sign(data.as_bytes());
     Ok(base64::engine::general_purpose::STANDARD.encode(sig.to_bytes()))
@@ -190,7 +190,12 @@ fn install_native(ctx: &Ctx<'_>) -> rquickjs::Result<()> {
     )?;
     n.set(
         "sha256",
-        Function::new(ctx.clone(), |s: String| format!("{:x}", Sha256::digest(s)))?,
+        Function::new(ctx.clone(), |s: String| {
+            Sha256::digest(s)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        })?,
     )?;
     n.set(
         "sha256Base64",

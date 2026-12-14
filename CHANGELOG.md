@@ -7,6 +7,12 @@ Versions follow calendar versioning `YEAR.MONTH.PATCH` (e.g. `2026.11.3`): the y
 
 ## [Unreleased]
 
+## [2026.12.7] - 2026-12-14
+
+### Security
+- Updated `serde_json` and `url` to patched versions (fixes stack overflow on untrusted JSON input and on nested `blob:` URLs).
+- Updated the RSA library behind `pm.crypto.rsaSignSha256` to 0.10 (fixes the "Marvin" timing side-channel advisory). Signatures stay identical.
+
 ## [2026.12.6] - 2026-12-14
 
 ### Fixed
