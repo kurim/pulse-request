@@ -270,15 +270,15 @@ function BodyTab() {
             <p class="px-3 py-2 text-xs text-zinc-500">{t("Typ „Datei“: Pfad zur Datei (Variablen wie {{dir}} möglich), wird als multipart-Teil hochgeladen.", "Type “File”: path to the file (variables like {{dir}} allowed), uploaded as a multipart part.")}</p>
           </Match>
           <Match when={body().type === "raw"}>
-            <CodeEditor lang={b().kind === "json" ? "json" : "text"} value={b().content} onChange={(content) => set({ ...b(), content })} />
+            <CodeEditor vars={knownVars} lang={b().kind === "json" ? "json" : "text"} value={b().content} onChange={(content) => set({ ...b(), content })} />
           </Match>
           <Match when={body().type === "binary"}>
             <div class="p-3"><Field label={t("Dateipfad", "File path")} value={b().path} onInput={(path) => set({ type: "binary", path })} /></div>
           </Match>
           <Match when={body().type === "graphql"}>
             <div class="grid grid-rows-2 h-full">
-              <CodeEditor value={b().query} placeholder="query { … }" onChange={(query) => set({ ...b(), query })} />
-              <div class="border-t border-line"><CodeEditor lang="json" value={b().variables} placeholder="Variables (JSON)" onChange={(variables) => set({ ...b(), variables })} /></div>
+              <CodeEditor vars={knownVars} value={b().query} placeholder="query { … }" onChange={(query) => set({ ...b(), query })} />
+              <div class="border-t border-line"><CodeEditor vars={knownVars} lang="json" value={b().variables} placeholder="Variables (JSON)" onChange={(variables) => set({ ...b(), variables })} /></div>
             </div>
           </Match>
         </Switch>
