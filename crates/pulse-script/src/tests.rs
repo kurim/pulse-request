@@ -91,7 +91,7 @@ fn rsa_sign_verifies() {
         pkcs8::EncodePrivateKey,
         signature::Verifier,
     };
-    let key = RsaPrivateKey::new(&mut rand::thread_rng(), 1024).unwrap();
+    let key = PrivateKey::new(&mut rand::rng(), 1024).unwrap();
     let pem = key.to_pkcs8_pem(Default::default()).unwrap().to_string();
     let mut s = state();
     // NUL padding and a BOM (Windows file leftovers) must not break the key
